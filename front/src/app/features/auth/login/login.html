@@ -25,12 +25,12 @@
 	<a class="auth-link" href="/forgot-password">Forgot Password?</a>
 	<hr class="login-separator"><span class="login-separator--text">or</span><hr class="login-separator" style="float: right;">
 	<div class="flex gap-5 mt-4">
-		<button class="matcha-button light" (click)="loginWithGoogle()">
+		<a class="matcha-button light link" href="/api/auth/google">
 			Continue with Google
-		</button>
-		<button class="matcha-button light" (click)="loginWith42()">
+		</a>
+		<a class="matcha-button light link" href="/api/auth/42">
 			Continue with 42
-		</button>
+		</a>
 	</div>
 	<span class="auth-link text-sm text-ct">New to matcha? <a href="/signup">Create account</a></span>
 </app-auth-layout>

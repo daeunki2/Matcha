@@ -1,6 +1,9 @@
 import { Routes } from "@angular/router";
 import { authGuard } from "./services/auth/auth.guard";
 
+const blankPage = () =>
+  import("./features/shared/blank-page/blank-page").then((m) => m.BlankPage);
+
 export const routes: Routes = [
   {
     path: "",
@@ -33,6 +36,11 @@ export const routes: Routes = [
       import('./features/auth/new-password/new-password').then(m => m.NewPassword)
   },
   {
+    path: "auth/callback",
+    loadComponent: () =>
+      import("./features/auth/oauth-callback/oauth-callback").then((m) => m.OAuthCallback),
+  },
+  {
     path: "legal",
     loadComponent: () =>
       import("./features/shared/legal-information/legal-information").then((m) => m.LegalInformation),
@@ -50,8 +58,21 @@ export const routes: Routes = [
       },
       {
         path: "complete_profile",
+        redirectTo: "my_profile",
+        pathMatch: "full",
+      },
+      {
+        path: "my_profile",
         loadComponent: () =>
           import("./features/profile/complete-profile/complete-profile").then((m) => m.CompleteProfile),
+      },
+      {
+        path: "map",
+        loadComponent: blankPage,
+      },
+      {
+        path: "messages",
+        loadComponent: blankPage,
       },
     ],
   },

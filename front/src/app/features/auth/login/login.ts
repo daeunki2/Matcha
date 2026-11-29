@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { AuthLayout } from '../auth-layout/auth-layout';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../../services/auth/auth.service';
 import { debounce, form, FormField, required } from '@angular/forms/signals';
 
@@ -19,6 +19,7 @@ interface LoginForm {
 export class Login {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   protected loginModel = signal<LoginForm>({
     username: '',
@@ -38,6 +39,15 @@ export class Login {
   protected readonly errorMessage = signal('');
   protected readonly isSubmitting = signal(false);
 
+  constructor() {
+    const oauthError = this.route.snapshot.queryParamMap.get('error');
+    if (oauthError === 'oauth_failed') {
+      this.errorMessage.set('External sign-in failed. Please try again.');
+    } else if (oauthError === 'account_link_required') {
+      this.errorMessage.set('This email belongs to an existing account. Log in to that account first.');
+    }
+  }
+
   protected onSubmit(event: Event) {
     event.preventDefault();
 
@@ -50,8 +60,8 @@ export class Login {
     this.isSubmitting.set(true);
 
     this.authService.login(username!, password!).subscribe({
-      next: () => {
-        this.router.navigate(['/dashboard']);
+      next: user => {
+        void this.router.navigate([user.profile_completed ? '/dashboard' : '/my_profile']);
       },
       error: (error: unknown) => {
         this.isSubmitting.set(false);
@@ -68,11 +78,4 @@ export class Login {
     });
   }
 
-  protected loginWithGoogle() {
-    console.log('Login with Google clicked');
-  }
-  
-  protected loginWith42() {
-    console.log('Login with 42 clicked');
-  }
 }
