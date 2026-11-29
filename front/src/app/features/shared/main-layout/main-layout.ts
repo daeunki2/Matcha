@@ -1,10 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../../services/auth/auth.service';
 import { NotificationService } from '../../../shared/services/notification.service';
 
 @Component({
-  imports: [RouterLink, RouterOutlet],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet],
   selector: 'app-main-layout',
   styleUrl: './main-layout.scss',
   templateUrl: './main-layout.html',
@@ -16,6 +16,10 @@ export class MainLayout {
 
   private readonly router = inject(Router);
   private readonly notificationService = inject(NotificationService);
+
+  protected showNotifications(): void {
+    console.log('Notifications clicked');
+  }
 
   protected logout(): void {
     if (this.isLoggingOut()) {

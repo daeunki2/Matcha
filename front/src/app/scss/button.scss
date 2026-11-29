@@ -13,4 +13,11 @@
 		color: var(--mat-sys-on-primary-container);
 		border: 0.1px solid var(--mat-sys-on-primary-container);
 	}
+
+	&.link {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		text-decoration: none;
+	}
 }

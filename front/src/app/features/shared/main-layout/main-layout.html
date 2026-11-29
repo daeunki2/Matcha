@@ -1,12 +1,32 @@
 <header class="app-header">
-  <a class="brand-button" routerLink="/dashboard">Matcha</a>
-  <nav class="account-navigation" aria-label="Account">
-    <a class="username-button" routerLink="/complete_profile">
-      {{ authService.user()?.username ?? 'Username' }}
+  <a class="brand-button" routerLink="/dashboard">
+    <strong>Matcha</strong><span> Demo</span>
+  </a>
+  <nav class="primary-navigation" aria-label="Main navigation">
+    <a routerLink="/dashboard" routerLinkActive="active" ariaCurrentWhenActive="page">Discover</a>
+    <a routerLink="/map" routerLinkActive="active" ariaCurrentWhenActive="page">Map</a>
+    <a routerLink="/messages" routerLinkActive="active" ariaCurrentWhenActive="page">
+      Messages
     </a>
+  </nav>
+  <nav class="account-navigation" aria-label="Account">
+    <button
+      class="notification-button"
+      type="button"
+      aria-label="Notifications"
+      (click)="showNotifications()"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+      </svg>
+    </button>
     <button class="logout-button" type="button" (click)="logout()" [disabled]="isLoggingOut()">
       {{ isLoggingOut() ? 'Logging out...' : 'Log out' }}
     </button>
+    <a class="username-button" routerLink="/my_profile">
+      <span class="avatar" aria-hidden="true">{{ authService.user()?.username?.[0]?.toUpperCase() ?? '?' }}</span>
+      <span>{{ authService.user()?.username ?? 'Username' }}</span>
+    </a>
   </nav>
 </header>
 
