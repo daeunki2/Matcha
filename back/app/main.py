@@ -11,7 +11,7 @@ from app.auth.google_router import google_bp
 from app.auth.oauth_router import oauth_bp
 from app.auth.ft_router import ft_bp
 from app.users.router import users_bp
-
+from app.users.interest_router import interests_bp
 
 app = Flask(__name__)
 
@@ -78,6 +78,7 @@ app.register_blueprint(google_bp, url_prefix="/api/auth")
 app.register_blueprint(oauth_bp, url_prefix="/api/auth")
 app.register_blueprint(ft_bp, url_prefix="/api/auth")
 app.register_blueprint(users_bp, url_prefix="/api")
+app.register_blueprint(interests_bp, url_prefix="/api")
 
 @app.get("/health")
 def health():

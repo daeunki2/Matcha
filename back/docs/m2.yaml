@@ -562,64 +562,82 @@ paths:
     get:
       tags:
       - M2-B · Interests and photos
-      summary: '[Not implemented · Draft] Search interest tags'
+      summary: '[Implemented] Search interest tags'
       description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
+        **Status: Implemented.** The interests Blueprint is registered with url_prefix=/api.
 
-        Retrieve reusable interest tags.
+        Requires a valid access cookie and an active matching session. Search is a case-insensitive substring match on tag names. Leading/trailing whitespace is stripped and q is lowercased before validation. Percent signs, underscores and backslashes are treated as literal search characters. An omitted or empty q lists all tags using pagination.
 
-        **Open questions / Discussion:** Search behavior, sorting, pagination and tag display format.
-      x-implementation-status: not-implemented
+        Results are sorted by name ASC, then id ASC. Pagination uses limit and offset; total counts all matching tags and has_more indicates whether offset plus the returned count is below total. No matches return interests=[] and total=0.
+      x-implementation-status: implemented
       security:
       - accessCookie: []
+      parameters:
+      - name: q
+        in: query
+        description: Optional search text. The 50-character limit applies after trimming and lowercasing.
+        schema:
+          type: string
+          default: ''
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
       responses:
         '200':
-          description: Proposed success response.
+          description: Matching interest tags and offset pagination metadata.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/InterestList'
+              example:
+                interests:
+                - id: 1
+                  name: hiking
+                pagination:
+                  limit: 20
+                  offset: 0
+                  total: 1
+                  has_more: false
         '400':
-          description: Invalid input (draft).
+          description: Search text exceeds 50 characters after normalization, or limit/offset are invalid.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+              examples:
+                queryTooLong:
+                  value:
+                    message: Search query is too long.
+                invalidInteger:
+                  value:
+                    message: Limit and offset must be integers.
+                invalidLimit:
+                  value:
+                    message: Limit must be between 1 and 50.
+                invalidOffset:
+                  value:
+                    message: Offset must be between 0 and 2147483647.
         '401':
-          description: A valid access cookie and database session are required.
+          description: Missing or invalid access token, or no active matching user session.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-        '403':
-          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
-            Origin.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Authentication required.
         '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-      parameters:
-      - name: q
-        in: query
-        schema:
-          type: string
-      - name: limit
-        in: query
-        description: Proposed page size. Default and maximum are undecided.
-        schema:
-          type: integer
-          minimum: 1
-      - name: cursor
-        in: query
-        description: The next_cursor from the previous response. Sorting policy is undecided.
-        schema:
-          type: string
+          description: Unhandled database or server error. A JSON error body is not guaranteed.
   /api/users/me/interests:
     put:
       tags:
@@ -1831,18 +1849,37 @@ components:
           description: Birth date in YYYY-MM-DD format; null when unset.
     InterestList:
       type: object
+      required:
+      - interests
+      - pagination
       properties:
-        items:
+        interests:
           type: array
           items:
             $ref: '#/components/schemas/Interest'
-        next_cursor:
-          type: string
-          nullable: true
-          description: Cursor pagination is proposed. Sorting, duplicate handling and maximum limit are undecided.
-      required:
-      - items
-      - next_cursor
+        pagination:
+          type: object
+          required:
+          - limit
+          - offset
+          - total
+          - has_more
+          properties:
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 50
+            offset:
+              type: integer
+              minimum: 0
+              maximum: 2147483647
+            total:
+              type: integer
+              minimum: 0
+              description: Total number of tags matching q, before pagination.
+            has_more:
+              type: boolean
+              description: True when offset plus the returned interest count is less than total.
     ReceivedLikeList:
       type: object
       properties:

@@ -9,6 +9,7 @@ export interface AuthUser {
   first_name: string | null;
   last_name: string | null;
   is_verified: boolean;
+  profile_completed: boolean;
 }
 
 @Injectable({
@@ -35,6 +36,14 @@ export class AuthService {
     return this.http.post<void>(
       `${this.API_URL}/login`,
       { username, password },
+      { withCredentials: true }
+    ).pipe(switchMap(() => this.loadUser()));
+  }
+
+  public completeOAuth(username: string): Observable<AuthUser> {
+    return this.http.post<void>(
+      `${this.API_URL}/oauth/complete`,
+      { username },
       { withCredentials: true }
     ).pipe(switchMap(() => this.loadUser()));
   }
