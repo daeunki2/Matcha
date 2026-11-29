@@ -209,3 +209,16 @@ def verify_email_change():
         return jsonify({"message": "Email updated successfully."}), 200
 
     return jsonify({"message": "Internal server error."}), 500
+
+@users_bp.route("/users/<int:user_id>/profile", methods=["GET"])
+@require_auth
+def get_public_profile(user_id):
+    """Return another user's public profile."""
+    viewer_id = g.current_user["id"]
+
+    profile = users_service.get_public_profile(viewer_id, user_id)
+
+    if profile is None:
+        return jsonify({"message": "Profile not found."}), 404
+
+    return jsonify({"profile": profile}), 200

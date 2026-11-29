@@ -183,64 +183,72 @@ paths:
     get:
       tags:
       - M2-A · Profiles and accounts
-      summary: '[Not implemented · Draft] Get another user''s public profile'
+      summary: '[Partially implemented] Get a user''s public profile'
       description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
+        **Status: Basic public profile retrieval implemented / M2 extensions not implemented.**
 
-        Exclude email, password and authentication data. Record the visit and return like/connection status. Online status and last connection time will integrate with M4.
+        Requires a valid access cookie and an active matching session. The target must have a verified email and a user_profiles row; otherwise returns 404. Self-lookup is allowed. Neither the viewer's nor the target's profile completeness is checked beyond the target row's existence.
 
-        **Open questions / Discussion:** Blocking in both directions and the choice of 403/404; visibility of incomplete profiles; self-visits and repeat visits; exposing age instead of birth date; location precision; and the meaning of online status before M4.
-      x-implementation-status: not-implemented
+        Returns a profile object containing user_id, username, first_name, last_name, gender, sexual_preference, bio, age and birth_date. Birth date is returned as a YYYY-MM-DD string, or null when unset. Age is calculated by the database from birth_date and is null when birth_date is null. Email and authentication data are not returned.
+
+        Visits are not recorded and blocking is not checked. Photos, interests, location, Fame Rating, online status and relationship information are not returned.
+
+        **Open questions / Discussion:** Blocking and visibility policies, visit recording and repeat visits, and future profile extensions remain pending.
+      x-implementation-status: partial
       security:
       - accessCookie: []
       responses:
         '200':
-          description: Proposed success response.
+          description: Current basic public profile response.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PublicProfile'
-        '400':
-          description: Invalid input (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+                type: object
+                required:
+                - profile
+                properties:
+                  profile:
+                    $ref: '#/components/schemas/PublicProfile'
+              example:
+                profile:
+                  user_id: 2
+                  username: alex
+                  first_name: Alex
+                  last_name: Martin
+                  gender: null
+                  sexual_preference: null
+                  bio: Hello!
+                  age: null
+                  birth_date: null
         '401':
           description: A valid access cookie and database session are required.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-        '403':
-          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
-            Origin.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Authentication required.
         '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          description: Unhandled database or server error. A JSON error body is not guaranteed.
         '404':
-          description: Target not found or hidden by policy (draft).
+          description: Target user does not exist, has an unverified email or has no profile row.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Profile not found.
       parameters:
       - name: id
         in: path
         required: true
-        description: Target user ID. Whether self-interactions are allowed depends on the policies described for
-          each operation.
+        description: Target user ID; the authenticated user's own ID is allowed. The route accepts non-negative
+          integers, including 0 (which normally has no matching user). Values that do not match the integer route
+          return Flask's routing 404, without a guaranteed JSON body.
         schema:
           type: integer
           format: int64
-          minimum: 1
+          minimum: 0
   /api/users/me:
     patch:
       tags:
@@ -612,70 +620,6 @@ paths:
         description: The next_cursor from the previous response. Sorting policy is undecided.
         schema:
           type: string
-    post:
-      tags:
-      - M2-B · Interests and photos
-      summary: '[Not implemented · Draft] Create an interest tag'
-      description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
-
-        Create a tag that can be reused by multiple users.
-
-        **Open questions / Discussion:** Lowercase, whitespace and # normalization; Unicode and length limits; returning the existing tag or 409 on duplicates; and creation limits.
-
-        Write requests require an allowed Origin, as with the existing authentication endpoints.
-      x-implementation-status: not-implemented
-      security:
-      - accessCookie: []
-      responses:
-        '201':
-          description: Proposed success response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Interest'
-        '400':
-          description: Invalid input (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          description: A valid access cookie and database session are required.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '403':
-          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
-            Origin.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '409':
-          description: The response when the same tag already exists is undecided.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                name:
-                  type: string
-              required:
-              - name
   /api/users/me/interests:
     put:
       tags:
@@ -686,7 +630,7 @@ paths:
 
         Proposed contract: replace all existing interests with the supplied interest_ids.
 
-        **Open questions / Discussion:** Minimum and maximum tag counts; empty arrays and duplicate IDs; unknown IDs; and the UI flow for creating and selecting new tags.
+        **Open questions / Discussion:** Minimum and maximum tag counts; empty arrays and duplicate IDs; unknown IDs; and the UI flow for selecting existing tags.
 
         Write requests require an allowed Origin, as with the existing authentication endpoints.
       x-implementation-status: not-implemented
@@ -944,6 +888,67 @@ paths:
           type: integer
           format: int64
           minimum: 1
+  /api/locations/search:
+    get:
+      tags:
+      - M2-C · Location
+      summary: '[Not implemented · Draft] Search cities or neighborhoods'
+      description: |-
+        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
+
+        Search for location candidates by name for manual location selection. Searching does not save the user's location or grant GPS consent.
+
+        Proposed contract: supply q and receive an items array containing candidate labels and coordinates. No matches return an empty items array.
+
+        **Open questions / Discussion:** Search provider, minimum query length, result limits, language and country filters, candidate identifiers, coordinate precision, authentication requirements and provider failure responses. How a selected candidate is submitted to PUT /api/users/me/location remains to be finalized.
+      x-implementation-status: not-implemented
+      security:
+      - accessCookie: []
+      parameters:
+      - name: q
+        in: query
+        required: true
+        description: City or neighborhood search text. Trimming and minimum length are undecided.
+        schema:
+          type: string
+        example: Paris
+      responses:
+        '200':
+          description: Proposed location candidates; items is empty when no matches are found.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LocationSearchResult'
+              example:
+                items:
+                - label: Paris, France
+                  latitude: 48.8566
+                  longitude: 2.3522
+        '400':
+          description: Missing or invalid search query (draft).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or invalid authentication (draft).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error (shared JSON error handling planned).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/users/me/location:
     get:
       tags:
@@ -1636,6 +1641,25 @@ components:
       - url
       - position
       - is_primary
+    LocationSearchResult:
+      type: object
+      description: Proposed manual location candidate. Provider-specific identifiers and additional fields are undecided.
+      required:
+      - label
+      - latitude
+      - longitude
+      properties:
+        label:
+          type: string
+          description: Display name identifying the city or neighborhood.
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
     Location:
       type: object
       properties:
@@ -1762,32 +1786,49 @@ components:
       - first_name
       - last_name
     PublicProfile:
-      allOf:
-      - $ref: '#/components/schemas/PublicUserSummary'
-      - type: object
-        properties:
-          gender:
-            type: string
-          sexual_preference:
-            type: string
-          bio:
-            type: string
-          interests:
-            type: array
-            items:
-              $ref: '#/components/schemas/Interest'
-          photos:
-            type: array
-            items:
-              $ref: '#/components/schemas/Photo'
-          is_online:
-            type: boolean
-          last_seen_at:
-            type: string
-            format: date-time
-            nullable: true
-          relationship:
-            $ref: '#/components/schemas/Relationship'
+      type: object
+      description: Current public profile fields. Does not include the proposed PublicUserSummary extensions.
+      required:
+      - user_id
+      - username
+      - first_name
+      - last_name
+      - gender
+      - sexual_preference
+      - bio
+      - age
+      - birth_date
+      properties:
+        user_id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        first_name:
+          type: string
+          nullable: true
+        last_name:
+          type: string
+          nullable: true
+        gender:
+          type: string
+          nullable: true
+        sexual_preference:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        age:
+          type: integer
+          nullable: true
+          description: Completed years calculated using PostgreSQL AGE; null when birth_date is null.
+        birth_date:
+          type: string
+          format: date
+          nullable: true
+          example: '1995-06-15'
+          description: Birth date in YYYY-MM-DD format; null when unset.
     InterestList:
       type: object
       properties:

@@ -16,11 +16,11 @@ tags:
   description: Registration, email verification and cookie-based sessions.
 - name: Health
 - name: M2-A · Profiles and accounts
-  description: "Basic profile editing, name updates and email changes are implemented. Public profiles and completion policies remain in progress."
+  description: "Basic profile editing, name updates, email changes and basic public profile retrieval are implemented. Public profile extensions and completion policies remain in progress."
 - name: M2-B · Interests and photos
   description: "M2 is not yet complete. Discuss tag normalization and counts, upload formats and sizes, first-photo behavior, and profile-picture deletion policies."
 - name: M2-C · Location
-  description: "M2 is not yet complete. Support explicit GPS consent and manual city/neighborhood input. Discuss geocoding, consent withdrawal and public location precision."
+  description: "M2 is not yet complete. Support explicit GPS consent, city/neighborhood search and manual location input. Discuss geocoding, consent withdrawal and public location precision."
 - name: M2-D · User interactions
   description: "M2 is not yet complete. Covers visits, likes, connections, blocks, reports and Fame Rating. Real-time delivery integrates with milestone M4."
 paths:
@@ -93,6 +93,8 @@ paths:
     $ref: ./m2.yaml#/paths/~1api~1users~1me~1photos~1{id}~1primary
   /api/users/me/photos/{id}:
     $ref: ./m2.yaml#/paths/~1api~1users~1me~1photos~1{id}
+  /api/locations/search:
+    $ref: ./m2.yaml#/paths/~1api~1locations~1search
   /api/users/me/location:
     $ref: ./m2.yaml#/paths/~1api~1users~1me~1location
   /api/users/{id}/likes:

@@ -279,3 +279,42 @@ def verify_email_change(user_id, token, current_session_id):
         )
 
     return "SUCCESS"
+
+def get_public_profile(viewer_id, target_id):
+    """Return the target user's public profile."""
+    with get_connection() as conn:
+        profile = conn.execute(
+            """
+            SELECT
+                u.id,
+                u.username,
+                u.first_name,
+                u.last_name,
+                p.gender,
+                p.sexual_preference,
+                p.bio,
+                EXTRACT(YEAR FROM AGE(p.birth_date))::INTEGER,
+                p.birth_date
+            FROM users AS u
+            INNER JOIN user_profiles AS p
+                ON u.id = p.user_id
+            WHERE u.id = %s
+                AND u.is_verified = TRUE
+            """,
+            (target_id,),
+        ).fetchone()
+
+    if profile is None:
+        return None
+
+    return {
+        "user_id": profile[0],
+        "username": profile[1],
+        "first_name": profile[2],
+        "last_name": profile[3],
+        "gender": profile[4],
+        "sexual_preference": profile[5],
+        "bio": profile[6],
+        "age": profile[7],
+        "birth_date": profile[8].isoformat() if profile[8] is not None else None,
+    }
