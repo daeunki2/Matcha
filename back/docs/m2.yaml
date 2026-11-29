@@ -642,70 +642,105 @@ paths:
     put:
       tags:
       - M2-B · Interests and photos
-      summary: '[Not implemented · Draft] Replace my interests'
+      summary: '[Implemented] Replace my interests (minimum 3)'
       description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
+        **Status: Implemented.** Requires a valid access cookie, an active matching session and an allowed Origin.
 
-        Proposed contract: replace all existing interests with the supplied interest_ids.
+        **You must select at least 3 interests (maximum 200).** Send the complete desired selection as interest_ids. This replaces all existing selections; it does not append to them. Empty arrays and selections with fewer than 3 interests return 400, so this endpoint cannot clear all interests.
 
-        **Open questions / Discussion:** Minimum and maximum tag counts; empty arrays and duplicate IDs; unknown IDs; and the UI flow for selecting existing tags.
+        IDs must be unique integers between 1 and 9223372036854775807 and must exist in the interests catalog. Strings, booleans, duplicate IDs and unknown IDs are rejected. Use GET /api/interests to find existing tags. Additional JSON object fields are ignored.
 
-        Write requests require an allowed Origin, as with the existing authentication endpoints.
-      x-implementation-status: not-implemented
+        Replacement is performed in one database transaction after validating all IDs. Validation failures preserve the existing selection. The response contains the saved interests sorted by name ASC, then id ASC, regardless of request order.
+      x-implementation-status: implemented
       security:
       - accessCookie: []
-      responses:
-        '200':
-          description: Proposed success response.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  interests:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Interest'
-        '400':
-          description: Invalid input (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          description: A valid access cookie and database session are required.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '403':
-          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
-            Origin.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required:
+              - interest_ids
               properties:
                 interest_ids:
                   type: array
+                  description: Complete selection of at least 3 and at most 200 distinct existing interest IDs.
+                  minItems: 3
+                  maxItems: 200
+                  uniqueItems: true
                   items:
                     type: integer
                     format: int64
-                  uniqueItems: true
-              required:
-              - interest_ids
+                    minimum: 1
+                    maximum: 9223372036854775807
+            example:
+              interest_ids: [1, 2, 3]
+      responses:
+        '200':
+          description: All previous interests replaced with the requested selection.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - interests
+                properties:
+                  interests:
+                    type: array
+                    minItems: 3
+                    maxItems: 200
+                    items:
+                      $ref: '#/components/schemas/Interest'
+        '400':
+          description: Invalid JSON object, invalid interest_ids, or user no longer found during replacement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                invalidBody:
+                  value:
+                    message: Invalid request body.
+                missingOrInvalidList:
+                  value:
+                    message: Interest IDs must be a list.
+                selectionCount:
+                  value:
+                    message: You must select between 3 and 200 interests.
+                invalidType:
+                  value:
+                    message: Interest IDs must be integers.
+                invalidRange:
+                  value:
+                    message: Invalid interest ID.
+                duplicates:
+                  value:
+                    message: Duplicate interest IDs are not allowed.
+                unknownIds:
+                  value:
+                    message: One or more interest IDs are invalid.
+                missingUser:
+                  value:
+                    message: User not found.
+        '401':
+          description: Missing or invalid access token, or no active matching user session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Authentication required.
+        '403':
+          description: Missing, null or disallowed Origin. Global Origin validation runs before authentication and input validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Forbidden origin.
+        '500':
+          description: Unhandled database or server error. A JSON error body is not guaranteed.
   /api/users/me/photos:
     post:
       tags:

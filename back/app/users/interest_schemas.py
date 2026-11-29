@@ -27,3 +27,34 @@ def validate_search_params(args):
         )
 
     return q, limit, offset
+
+MIN_INTERESTS = 3
+MAX_INTERESTS = 200
+MAX_INTEREST_ID = 9223372036854775807
+
+def validate_replace_interests(data):
+    if not isinstance(data, dict):
+        raise ValueError("Invalid request body.")
+
+    interest_ids = data.get("interest_ids")
+
+    if not isinstance(interest_ids, list):
+        raise ValueError("Interest IDs must be a list.")
+
+    if not MIN_INTERESTS <= len(interest_ids) <= MAX_INTERESTS:
+        raise ValueError(
+            f"You must select between {MIN_INTERESTS} "
+            f"and {MAX_INTERESTS} interests."
+        )
+
+    for interest_id in interest_ids:
+        if type(interest_id) is not int:
+            raise ValueError("Interest IDs must be integers.")
+
+        if not 1 <= interest_id <= MAX_INTEREST_ID:
+            raise ValueError("Invalid interest ID.")
+
+    if len(interest_ids) != len(set(interest_ids)):
+        raise ValueError("Duplicate interest IDs are not allowed.")
+
+    return interest_ids

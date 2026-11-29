@@ -18,7 +18,7 @@ tags:
 - name: M2-A · Profiles and accounts
   description: "Basic profile editing, name updates, email changes and basic public profile retrieval are implemented. Public profile extensions and completion policies remain in progress."
 - name: M2-B · Interests and photos
-  description: "Interest search is implemented. Interest selection and photo APIs remain drafts."
+  description: "Interest search and replacement are implemented. Users must select at least 3 interests (maximum 200). Photo APIs remain drafts."
 - name: M2-C · Location
   description: "M2 is not yet complete. Support explicit GPS consent, city/neighborhood search and manual location input. Discuss geocoding, consent withdrawal and public location precision."
 - name: M2-D · User interactions
