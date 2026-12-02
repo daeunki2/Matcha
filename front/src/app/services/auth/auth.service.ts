@@ -1,8 +1,8 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpResponse } from '@angular/common/http';
-import { Observable, finalize, switchMap, tap } from 'rxjs';
+import { Observable, finalize, map, switchMap, tap } from 'rxjs';
 
-export interface AuthUser {
+export interface AuthUserResponse {
   id: number;
   username: string;
   email: string;
@@ -10,6 +10,28 @@ export interface AuthUser {
   last_name: string | null;
   is_verified: boolean;
   profile_completed: boolean;
+}
+
+export interface AuthUser {
+  id: number;
+  username: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+  isVerified: boolean;
+  profileCompleted: boolean;
+}
+
+function toAuthUser(response: AuthUserResponse): AuthUser {
+  return {
+    id: response.id,
+    username: response.username,
+    email: response.email,
+    firstName: response.first_name,
+    lastName: response.last_name,
+    isVerified: response.is_verified,
+    profileCompleted: response.profile_completed,
+  };
 }
 
 @Injectable({
@@ -40,12 +62,12 @@ export class AuthService {
     ).pipe(switchMap(() => this.loadUser()));
   }
 
-  public completeOAuth(username: string): Observable<AuthUser> {
+  public completeOAuth(username: string): Observable<void> {
     return this.http.post<void>(
       `${this.API_URL}/oauth/complete`,
       { username },
       { withCredentials: true }
-    ).pipe(switchMap(() => this.loadUser()));
+    );
   }
 
   public signup(firstname: string, lastname: string, username: string, email: string, password: string): Observable<HttpResponse<void>> {
@@ -107,7 +129,8 @@ export class AuthService {
   }
 
   public loadUser(): Observable<AuthUser> {
-    return this.http.get<AuthUser>(`${this.API_URL}/me`, { withCredentials: true }).pipe(
+    return this.http.get<AuthUserResponse>(`${this.API_URL}/me`, { withCredentials: true }).pipe(
+      map(toAuthUser),
       tap(user => {
         this._user.set(user);
         this._isAuthenticated.set(true);
