@@ -60,9 +60,7 @@ export class Login {
     this.isSubmitting.set(true);
 
     this.authService.login(username!, password!).subscribe({
-      next: user => {
-        void this.router.navigate([user.profile_completed ? '/dashboard' : '/my_profile']);
-      },
+      next: () => this.router.navigateByUrl('/dashboard'),
       error: (error: unknown) => {
         this.isSubmitting.set(false);
         if (error instanceof HttpErrorResponse && error.status === 401) {

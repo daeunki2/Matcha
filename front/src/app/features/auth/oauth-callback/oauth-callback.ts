@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, pattern, required } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
-import { AuthService, AuthUser } from '../../../services/auth/auth.service';
+import { AuthService } from '../../../services/auth/auth.service';
 import { AuthLayout } from '../auth-layout/auth-layout';
 
 @Component({
@@ -33,10 +33,7 @@ export class OAuthCallback {
     const status = this.route.snapshot.queryParamMap.get('status');
 
     if (status === 'success') {
-      this.authService.loadUser().subscribe({
-        next: user => this.navigateAfterSignIn(user),
-        error: () => this.fail('Unable to complete sign-in. Please try again.'),
-      });
+      this.router.navigateByUrl('/dashboard');
     } else if (status === 'username_required') {
       this.state.set('username-required');
     } else {
@@ -53,7 +50,7 @@ export class OAuthCallback {
     this.isSubmitting.set(true);
     this.errorMessage.set('');
     this.authService.completeOAuth(this.form.username().value()).subscribe({
-      next: user => this.navigateAfterSignIn(user),
+      next: () => this.router.navigateByUrl('/dashboard'),
       error: (error: unknown) => {
         this.isSubmitting.set(false);
         if (error instanceof HttpErrorResponse && error.status === 409) {
@@ -70,9 +67,5 @@ export class OAuthCallback {
   private fail(message: string): void {
     this.errorMessage.set(message);
     this.state.set('error');
-  }
-
-  private navigateAfterSignIn(user: AuthUser): void {
-    void this.router.navigate([user.profile_completed ? '/dashboard' : '/my_profile']);
   }
 }

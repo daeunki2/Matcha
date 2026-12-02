@@ -40,13 +40,13 @@ describe('Login', () => {
   });
 
   it('redirects users with an incomplete profile to my profile after login', async () => {
-    submitLogin(fixture, loginMock, { profile_completed: false });
+    submitLogin(fixture, loginMock, { profileCompleted: false });
 
     expect(navigateSpy).toHaveBeenCalledWith(['/my_profile']);
   });
 
   it('redirects users with a completed profile to the dashboard after login', async () => {
-    submitLogin(fixture, loginMock, { profile_completed: true });
+    submitLogin(fixture, loginMock, { profileCompleted: true });
 
     expect(navigateSpy).toHaveBeenCalledWith(['/dashboard']);
   });
@@ -55,15 +55,15 @@ describe('Login', () => {
 function submitLogin(
   fixture: ComponentFixture<Login>,
   loginMock: ReturnType<typeof vi.fn>,
-  profile: Pick<AuthUser, 'profile_completed'>,
+  profile: Pick<AuthUser, 'profileCompleted'>,
 ): void {
   loginMock.mockReturnValue(of({
     id: 1,
     username: 'matcha-user',
     email: 'user@example.com',
-    first_name: 'Matcha',
-    last_name: 'User',
-    is_verified: true,
+    firstName: 'Matcha',
+    lastName: 'User',
+    isVerified: true,
     ...profile,
   } satisfies AuthUser));
 
