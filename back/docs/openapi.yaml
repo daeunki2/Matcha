@@ -18,7 +18,7 @@ tags:
 - name: M2-A · Profiles and accounts
   description: "Basic profile editing, name updates, email changes and basic public profile retrieval are implemented. Public profile extensions and completion policies remain in progress."
 - name: M2-B · Interests and photos
-  description: "Interest search and replacement are implemented. Users must select at least 3 interests (maximum 200). Photo APIs remain drafts."
+  description: "Search and replace interests, upload and manage up to five photos, and retrieve your own photo images. Users must select at least 3 interests (maximum 200)."
 - name: M2-C · Location
   description: "M2 is not yet complete. Support explicit GPS consent, city/neighborhood search and manual location input. Discuss geocoding, consent withdrawal and public location precision."
 - name: M2-D · User interactions
@@ -93,6 +93,8 @@ paths:
     $ref: ./m2.yaml#/paths/~1api~1users~1me~1photos~1{id}~1primary
   /api/users/me/photos/{id}:
     $ref: ./m2.yaml#/paths/~1api~1users~1me~1photos~1{id}
+  /api/photos/{id}:
+    $ref: ./m2.yaml#/paths/~1api~1photos~1{id}
   /api/locations/search:
     $ref: ./m2.yaml#/paths/~1api~1locations~1search
   /api/users/me/location:

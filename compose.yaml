@@ -48,8 +48,10 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       FT_CLIENT_ID: ${FT_CLIENT_ID}
       FT_CLIENT_SECRET: ${FT_CLIENT_SECRET}
+      PHOTO_STORAGE_DIR: ${PHOTO_STORAGE_DIR:-/data/photos}
     volumes:
       - ./back:/app
+      - photo_data:/data/photos
     healthcheck:
       test:
         [
@@ -82,3 +84,4 @@ services:
 
 volumes:
   postgres_data:
+  photo_data:

@@ -12,8 +12,14 @@ from app.auth.oauth_router import oauth_bp
 from app.auth.ft_router import ft_bp
 from app.users.router import users_bp
 from app.users.interest_router import interests_bp
+from app.users.photo_router import photos_bp
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024
+
+@app.errorhandler(413)
+def handle_payload_too_large(error):
+    return jsonify({"message": "Request body is too large."}), 413
 
 ALLOWED_ORIGINS = {
     origin.strip()
@@ -79,6 +85,7 @@ app.register_blueprint(oauth_bp, url_prefix="/api/auth")
 app.register_blueprint(ft_bp, url_prefix="/api/auth")
 app.register_blueprint(users_bp, url_prefix="/api")
 app.register_blueprint(interests_bp, url_prefix="/api")
+app.register_blueprint(photos_bp, url_prefix="/api")
 
 @app.get("/health")
 def health():

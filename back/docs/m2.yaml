@@ -745,202 +745,184 @@ paths:
     post:
       tags:
       - M2-B · Interests and photos
-      summary: '[Not implemented · Draft] Upload a photo'
+      summary: '[Implemented] Upload a photo'
       description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
+        Requires an access cookie, an active session and an allowed Origin. Send the image in the multipart photo field. Validation uses the decoded image format. Accepted formats are JPEG, PNG and WebP. The file may be up to 5 MiB, and each image dimension may be up to 4096 pixels. Animated images are rejected. The complete request body, including multipart overhead, may be up to 6 MiB.
 
-        Up to five photos. Validate actual file content and size on the server, and distinguish default avatars from uploaded photos.
-
-        **Open questions / Discussion:** Allowed formats, file sizes and resolutions; EXIF handling; storage and URLs; automatically selecting the first photo as the profile picture; and concurrent upload limits. Image editing and drag-and-drop upload are separate bonus extensions.
-
-        Write requests require an allowed Origin, as with the existing authentication endpoints.
-      x-implementation-status: not-implemented
+        The server applies EXIF orientation, removes image metadata and stores a JPEG with a longest side of at most 1080 pixels. Each user can store up to five photos. The first upload becomes the primary photo. New photos take the lowest available position from 1 to 5.
+      x-implementation-status: implemented
       security:
       - accessCookie: []
-      responses:
-        '201':
-          description: Proposed success response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Photo'
-        '400':
-          description: Invalid input (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          description: A valid access cookie and database session are required.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '403':
-          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
-            Origin.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '409':
-          description: Five-photo limit (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '413':
-          description: Upload size exceeded. The exact limit is undecided.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '415':
-          description: Unsupported image format. The allowed formats are undecided.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema:
               type: object
+              required:
+              - photo
               properties:
-                file:
+                photo:
                   type: string
                   format: binary
-              required:
-              - file
-  /api/users/me/photos/{id}/primary:
-    patch:
-      tags:
-      - M2-B · Interests and photos
-      summary: '[Not implemented · Draft] Set the profile picture'
-      description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
-
-        Select one of the current user's photos as the profile picture and clear the previous selection. At most one photo may be primary.
-
-        **Open questions / Discussion:** When having no profile picture is allowed, and how completion is recalculated after changes.
-
-        Write requests require an allowed Origin, as with the existing authentication endpoints.
-      x-implementation-status: not-implemented
-      security:
-      - accessCookie: []
       responses:
-        '200':
-          description: Proposed success response.
+        '201':
+          description: Photo created. The response includes its metadata and authenticated image URL.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Photo'
         '400':
-          description: Invalid input (draft).
+          description: Missing or empty file, invalid or corrupt image, excessive image dimensions, animated image, or user no longer found during upload.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
         '401':
-          description: A valid access cookie and database session are required.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/PhotoAuthenticationRequired'
         '403':
-          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
-            Origin.
+          $ref: '#/components/responses/PhotoForbiddenOrigin'
+        '409':
+          description: The user already has five photos.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Maximum number of photos reached.
+        '413':
+          description: The file exceeds 5 MiB or the request body exceeds 6 MiB. Flask may also reject multipart parser limits with 413.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                fileTooLarge:
+                  value:
+                    message: Photo file is too large.
+                requestTooLarge:
+                  value:
+                    message: Request body is too large.
+        '415':
+          description: The detected image format is supported by the decoder but is outside the allowed formats.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Unsupported image format.
         '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: No matching photo owned by the current user (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/PhotoServerError'
+  /api/users/me/photos/{id}/primary:
+    patch:
+      tags:
+      - M2-B · Interests and photos
+      summary: '[Implemented] Set the primary photo'
+      description: Select a photo owned by the authenticated user and clear the previous primary selection. Requires an allowed Origin. No request body is required.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
       parameters:
-      - name: id
-        in: path
-        required: true
-        description: ID of a photo owned by the authenticated user.
-        schema:
-          type: integer
-          format: int64
-          minimum: 1
+      - $ref: '#/components/parameters/PhotoId'
+      responses:
+        '200':
+          description: Metadata for the selected photo with is_primary set to true.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Photo'
+        '400':
+          description: Photo ID is out of range, or the user was no longer found during the update.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/PhotoAuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/PhotoForbiddenOrigin'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '500':
+          $ref: '#/components/responses/PhotoServerError'
   /api/users/me/photos/{id}:
     delete:
       tags:
       - M2-B · Interests and photos
-      summary: '[Not implemented · Draft] Delete a photo'
+      summary: '[Implemented] Delete a photo'
       description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
+        Delete a photo owned by the authenticated user. Requires an allowed Origin. If the primary photo is deleted, the remaining photo with the lowest position becomes primary. If no photos remain, there is no primary selection.
 
-        Delete a photo owned by the current user and clean up the stored file.
-
-        **Open questions / Discussion:** Automatic replacement when deleting the profile picture; completion and like permissions after deleting the last photo; whether existing matches remain; and storage deletion failures.
-
-        Write requests require an allowed Origin, as with the existing authentication endpoints.
-      x-implementation-status: not-implemented
+        The server attempts to remove the image file after committing the database change. File cleanup failures are logged and the response remains 204.
+      x-implementation-status: implemented
       security:
       - accessCookie: []
+      parameters:
+      - $ref: '#/components/parameters/PhotoId'
       responses:
         '204':
-          description: Proposed success response.
+          description: Photo metadata deleted. No response body.
         '400':
-          description: Invalid input (draft).
+          description: Photo ID is out of range, or the user was no longer found during deletion.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
         '401':
-          description: A valid access cookie and database session are required.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/PhotoAuthenticationRequired'
         '403':
-          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
-            Origin.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/PhotoForbiddenOrigin'
         '404':
-          description: No matching photo owned by the current user (draft).
+          $ref: '#/components/responses/PhotoNotFound'
+        '500':
+          $ref: '#/components/responses/PhotoServerError'
+  /api/photos/{id}:
+    get:
+      tags:
+      - M2-B · Interests and photos
+      summary: '[Implemented] Retrieve my photo image'
+      description: Retrieve the stored JPEG. The access cookie must identify the photo owner. Conditional and byte-range requests are supported.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      parameters:
+      - $ref: '#/components/parameters/PhotoId'
+      responses:
+        '200':
+          description: JPEG image.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              example: 'private, no-store'
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '206':
+          description: Requested byte range of the JPEG image.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '304':
+          description: Image has not changed according to the conditional request. No response body.
+        '400':
+          description: Photo ID is out of range, or the stored image key is invalid.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-      parameters:
-      - name: id
-        in: path
-        required: true
-        description: ID of a photo owned by the authenticated user.
-        schema:
-          type: integer
-          format: int64
-          minimum: 1
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/PhotoAuthenticationRequired'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '416':
+          description: The requested byte range cannot be served.
+        '500':
+          $ref: '#/components/responses/PhotoServerError'
   /api/locations/search:
     get:
       tags:
@@ -1577,6 +1559,47 @@ paths:
               required:
               - reason
 components:
+  parameters:
+    PhotoId:
+      name: id
+      in: path
+      required: true
+      description: Positive ID of a photo owned by the authenticated user. Values that fail Flask's integer route matching, such as negative values, return a routing 404.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+        maximum: 9223372036854775807
+  responses:
+    PhotoAuthenticationRequired:
+      description: A valid access cookie and active database session are required.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Message'
+          example:
+            message: Authentication required.
+    PhotoForbiddenOrigin:
+      description: Missing, null or disallowed Origin. This check runs before authentication and input validation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Message'
+          example:
+            message: Forbidden origin.
+    PhotoNotFound:
+      description: No matching photo owned by the current user, or the image file is missing when retrieved. Flask routing errors can return HTML.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Message'
+          example:
+            message: Photo not found.
+        text/html:
+          schema:
+            type: string
+    PhotoServerError:
+      description: Unhandled database, storage or server error. A JSON error body is not guaranteed.
   schemas:
     Error:
       type: object
@@ -1681,19 +1704,24 @@ components:
           format: int64
         url:
           type: string
-          description: Proposed URL for frontend display. The URL supplied instead of a storage key and the access
-            policy are undecided.
+          description: Same-origin path to the authenticated image endpoint.
+          example: /api/photos/42
         position:
           type: integer
           minimum: 1
           maximum: 5
         is_primary:
           type: boolean
+        created_at:
+          type: string
+          format: date-time
+          description: Timestamp of the original upload.
       required:
       - id
       - url
       - position
       - is_primary
+      - created_at
     LocationSearchResult:
       type: object
       description: Proposed manual location candidate. Provider-specific identifiers and additional fields are undecided.
