@@ -71,7 +71,7 @@ CREATE TABLE user_profiles (
         REFERENCES users(id) ON DELETE CASCADE,
 
     gender VARCHAR(50),
-    sexual_preference VARCHAR(50) NOT NULL DEFAULT 'bisexual',
+    sexual_preference VARCHAR(50),
     bio TEXT,
     birth_date DATE,
 
@@ -113,21 +113,25 @@ CREATE TABLE user_photos (
         REFERENCES users(id) ON DELETE CASCADE,
 
     storage_key TEXT NOT NULL UNIQUE,
-    position SMALLINT NOT NULL,
     is_primary BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
     CONSTRAINT valid_storage_key
-        CHECK (LENGTH(TRIM(storage_key)) > 0),
-
-    CONSTRAINT valid_photo_position
-        CHECK (position BETWEEN 1 AND 5),
-
-    CONSTRAINT unique_user_photo_position
-        UNIQUE (user_id, position)
-        DEFERRABLE INITIALLY IMMEDIATE
+        CHECK (LENGTH(TRIM(storage_key)) > 0)
 );
+
+CREATE INDEX user_photos_user_id_idx
+    ON user_photos (user_id);
 
 CREATE UNIQUE INDEX user_photos_one_primary_per_user_idx
     ON user_photos (user_id)
     WHERE is_primary = TRUE;
+
+CREATE TABLE email_change_tokens (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    new_email VARCHAR(255) NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ
+);
