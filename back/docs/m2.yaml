@@ -5,13 +5,7 @@ paths:
       - M2-A · Profiles and accounts
       summary: '[Partially implemented] Get my profile'
       description: |-
-        **Status: Basic field retrieval implemented / M2 extensions not implemented.**
-
-        The current response contains a profile object with userId, gender, sexualPreference, bio and birthDate. If no profile row exists, it returns {"profile": null}.
-
-        **Open questions / Discussion:** Decide whether to include interests/photos and a list of missing fields in this response or provide separate retrieval APIs. These fields are not currently included.
-
-        The 200/401 responses below describe the current contract. Database errors may produce Flask errors without a shared JSON error handler.
+        Return the current user's basic profile, or profile=null when no profile exists. Interests, photos and completion details are not included yet.
       x-implementation-status: partial
       security:
       - accessCookie: []
@@ -76,11 +70,7 @@ paths:
       - M2-A · Profiles and accounts
       summary: '[Implemented] Create or update my profile'
       description: |-
-        Requires authentication and an allowed Origin. Send a non-empty JSON object containing only gender, sexualPreference, bio and/or birthDate.
-
-        Omitted fields remain unchanged on update; null clears a field. See the request schema for allowed values and validation rules.
-
-        Creates the profile on the first save. Both creation and updates return 200 with a profile object.
+        Partially update gender, sexualPreference, bio and birthDate. Omitted fields remain unchanged; null clears a field. Bio is limited to 250 trimmed characters and birthDate must indicate age 18 or older. Requires authentication and an allowed Origin.
       x-implementation-status: implemented
       security:
       - accessCookie: []
@@ -188,15 +178,7 @@ paths:
       - M2-A · Profiles and accounts
       summary: '[Partially implemented] Get a user''s public profile'
       description: |-
-        **Status: Basic public profile retrieval implemented / M2 extensions not implemented.**
-
-        Requires a valid access cookie and an active matching session. The target must have a verified email and a user_profiles row; otherwise returns 404. Self-lookup is allowed. Neither the viewer's nor the target's profile completeness is checked beyond the target row's existence.
-
-        Returns a profile object containing userId, username, firstName, lastName, gender, sexualPreference, bio, age and birthDate. Birth date is returned as a YYYY-MM-DD string, or null when unset. Age is calculated by the database from the birth_date column and is null when birthDate is null. Email and authentication data are not returned.
-
-        Visits are not recorded and blocking is not checked. Photos, interests, location, Fame Rating, online status and relationship information are not returned.
-
-        **Open questions / Discussion:** Blocking and visibility policies, visit recording and repeat visits, and future profile extensions remain pending.
+        Return basic public profile fields, including age and birthDate. The target must have a verified email and a profile row; otherwise return 404. Self-viewing is allowed. Visit tracking, blocking checks, photos, interests, fame and presence are not implemented yet.
       x-implementation-status: partial
       security:
       - accessCookie: []
@@ -257,8 +239,8 @@ paths:
       tags:
       - M2-A · Profiles and accounts
       summary: '[Implemented] Update account details'
-      description: Requires authentication and an allowed Origin. Update firstName and/or lastName; omitted fields
-        remain unchanged. Username and email are not accepted. Returns a user object.
+      description: |-
+        Update firstName and/or lastName. Username and email cannot be changed here. Names accept Latin/accented characters, apostrophes and hyphens. Requires authentication and an allowed Origin.
       x-implementation-status: implemented
       security:
       - accessCookie: []
@@ -336,9 +318,7 @@ paths:
       - M2-A · Profiles and accounts
       summary: '[Implemented] Request email change verification'
       description: |-
-        Requires authentication, an allowed Origin and the current password. Available only for local accounts. The current email stays unchanged until verification.
-
-        Sends a single-use link valid for one hour to the new address: FRONTEND_URL/verify-email-change?token=... . A successful new request invalidates previous active email-change tokens. Submit the link token to the verification endpoint.
+        Request a local account's email change using newEmail and currentPassword. Send a single-use verification link valid for one hour; keep the current email until verification. A new request invalidates earlier active change tokens. OAuth accounts cannot change email. Requires authentication and an allowed Origin.
       x-implementation-status: implemented
       security:
       - accessCookie: []
@@ -462,9 +442,7 @@ paths:
       - M2-A · Profiles and accounts
       summary: '[Implemented] Verify an email change'
       description: |-
-        Requires authentication as the local account that requested the change and an allowed Origin. Send the unused token before its one-hour expiry. No password is required for this step.
-
-        On success, updates the email, keeps the current session, revokes other sessions and invalidates active password-reset tokens. Returns JSON without redirecting or issuing new cookies.
+        Verify the email-change token and update the local account's email. Invalidate active password-reset tokens and revoke other sessions while retaining the current session. OAuth accounts cannot change email. Requires authentication and an allowed Origin.
       x-implementation-status: implemented
       security:
       - accessCookie: []
@@ -567,11 +545,7 @@ paths:
       - M2-B · Interests and photos
       summary: '[Implemented] Search interest tags'
       description: |-
-        **Status: Implemented.** The interests Blueprint is registered with url_prefix=/api.
-
-        Requires a valid access cookie and an active matching session. Search is a case-insensitive substring match on tag names. Leading/trailing whitespace is stripped and q is lowercased before validation. Percent signs, underscores and backslashes are treated as literal search characters. An omitted or empty q lists all tags using pagination.
-
-        Results are sorted by name ASC, then id ASC. Pagination uses limit and offset; total counts all matching tags and hasMore indicates whether offset plus the returned count is below total. No matches return interests=[] and total=0.
+        Search the 200 seeded interest tags using case-insensitive substring matching. Trim and lowercase q; treat wildcard characters literally. Return results ordered by name then ID, with limit/offset pagination. Requires authentication.
       x-implementation-status: implemented
       security:
       - accessCookie: []
@@ -647,13 +621,7 @@ paths:
       - M2-B · Interests and photos
       summary: '[Implemented] Replace my interests (minimum 3)'
       description: |-
-        **Status: Implemented.** Requires a valid access cookie, an active matching session and an allowed Origin.
-
-        **You must select at least 3 interests (maximum 200).** Send the complete desired selection as interestIds. This replaces all existing selections; it does not append to them. Empty arrays and selections with fewer than 3 interests return 400, so this endpoint cannot clear all interests.
-
-        IDs must be unique integers between 1 and 9223372036854775807 and must exist in the interests catalog. Strings, booleans, duplicate IDs and unknown IDs are rejected. Use GET /api/interests to find existing tags. Additional JSON object fields are ignored.
-
-        Replacement is performed in one database transaction after validating all IDs. Validation failures preserve the existing selection. The response contains the saved interests sorted by name ASC, then id ASC, regardless of request order.
+        Replace the complete selection with 3 to 200 distinct, existing interest IDs. Empty selections are rejected. Requires authentication and an allowed Origin.
       x-implementation-status: implemented
       security:
       - accessCookie: []
@@ -750,9 +718,7 @@ paths:
       - M2-B · Interests and photos
       summary: '[Implemented] Upload a photo'
       description: |-
-        Requires an access cookie, an active session and an allowed Origin. Send the image in the multipart photo field. Validation uses the decoded image format. Accepted formats are JPEG, PNG and WebP. The file may be up to 5 MiB, and each image dimension may be up to 4096 pixels. Animated images are rejected. The complete request body, including multipart overhead, may be up to 6 MiB.
-
-        The server applies EXIF orientation, removes image metadata and stores a JPEG with a longest side of at most 1080 pixels. Each user can store up to five photos. The first upload becomes the primary photo.
+        Upload one JPEG, PNG or WebP in multipart field photo. Maximum five photos per user; the first becomes primary. File limit: 5 MiB; full request: 6 MiB; dimensions: 4096 pixels per side. Reject animated images. Apply EXIF orientation, remove metadata and store JPEG resized to at most 1080 pixels on its longest side. Requires authentication and an allowed Origin.
       x-implementation-status: implemented
       security:
       - accessCookie: []
@@ -821,7 +787,8 @@ paths:
       tags:
       - M2-B · Interests and photos
       summary: '[Implemented] Set the primary photo'
-      description: Select a photo owned by the authenticated user and clear the previous primary selection. Requires an allowed Origin. No request body is required.
+      description: |-
+        Set a photo owned by the current user as primary and clear the previous selection. No request body. Requires authentication and an allowed Origin.
       x-implementation-status: implemented
       security:
       - accessCookie: []
@@ -854,9 +821,7 @@ paths:
       - M2-B · Interests and photos
       summary: '[Implemented] Delete a photo'
       description: |-
-        Delete a photo owned by the authenticated user. Requires an allowed Origin. If the primary photo is deleted, the oldest remaining photo by created_at ASC, then id ASC becomes primary. If no photos remain, there is no primary selection.
-
-        The server attempts to remove the image file after committing the database change. File cleanup failures are logged and the response remains 204.
+        Delete an owned photo. If it was primary, select the oldest remaining photo by created_at then ID. File cleanup failures are logged without changing the successful 204 response. Requires authentication and an allowed Origin.
       x-implementation-status: implemented
       security:
       - accessCookie: []
@@ -879,12 +844,57 @@ paths:
           $ref: '#/components/responses/PhotoNotFound'
         '500':
           $ref: '#/components/responses/PhotoServerError'
+    put:
+      tags:
+      - M2-B · Interests and photos
+      summary: '[Not implemented · Draft] Replace an edited photo'
+      description: |-
+        Replace an owned photo with the edited image in multipart field photo. Keep its ID, primary status and creation time. Reuse upload validation and processing; replacing a photo does not increase the photo count. Preserve the original on failure. Requires authentication and an allowed Origin.
+      x-implementation-status: not-implemented
+      security:
+      - accessCookie: []
+      parameters:
+      - $ref: '#/components/parameters/PhotoId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Proposed updated metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Photo'
+        '400':
+          description: Invalid image (proposed).
+        '401':
+          $ref: '#/components/responses/PhotoAuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/PhotoForbiddenOrigin'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '413':
+          description: File or request exceeds the existing size limits.
+        '415':
+          description: Unsupported image format.
+        '500':
+          $ref: '#/components/responses/PhotoServerError'
+
   /api/photos/{id}:
     get:
       tags:
       - M2-B · Interests and photos
       summary: '[Implemented] Retrieve my photo image'
-      description: Retrieve the stored JPEG. The access cookie must identify the photo owner. Conditional and byte-range requests are supported.
+      description: |-
+        Return an owned photo as JPEG with Cache-Control: private, no-store. Supports conditional and byte-range requests. Other users' photos are not accessible yet. Requires authentication.
       x-implementation-status: implemented
       security:
       - accessCookie: []
@@ -932,13 +942,7 @@ paths:
       - M2-C · Location
       summary: '[Not implemented · Draft] Search cities or neighborhoods'
       description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
-
-        Search for location candidates by name for manual location selection. Searching does not save the user's location or grant GPS consent.
-
-        Proposed contract: supply q and receive an items array containing candidate labels and coordinates. No matches return an empty items array.
-
-        **Open questions / Discussion:** Search provider, minimum query length, result limits, language and country filters, candidate identifiers, coordinate precision, authentication requirements and provider failure responses. How a selected candidate is submitted to PUT /api/users/me/location remains to be finalized.
+        Search city or neighborhood candidates by q. Return candidate IDs, labels and coordinates without saving location or granting consent. No matches return an empty list; provider failure returns 503. The location provider is not selected yet.
       x-implementation-status: not-implemented
       security:
       - accessCookie: []
@@ -946,11 +950,18 @@ paths:
       - name: q
         in: query
         required: true
-        description: City or neighborhood search text. Trimming and minimum length are undecided.
+        description: City or neighborhood search text. Nonblank after trimming; maximum 100 characters.
         schema:
           type: string
+          minLength: 1
+          maxLength: 100
         example: Paris
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 50, default: 20}
       responses:
+        '503':
+          description: Location provider unavailable (proposed).
         '200':
           description: Proposed location candidates; items is empty when no matches are found.
           content:
@@ -966,7 +977,8 @@ paths:
                       $ref: '#/components/schemas/LocationSearchResult'
               example:
                 items:
-                - label: Paris, France
+                - id: candidate-1
+                  label: Paris, France
                   latitude: 48.8566
                   longitude: 2.3522
         '400':
@@ -993,11 +1005,7 @@ paths:
       - M2-C · Location
       summary: '[Not implemented · Draft] Get my location'
       description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
-
-        Retrieve location and GPS consent status. Coordinates are proposed for the current user's own response.
-
-        **Open questions / Discussion:** Response when no location is registered; fields for consent time and source; and city/neighborhood identifiers.
+        Return the current user's location and GPS consent, or location=null when unset. Requires authentication.
       x-implementation-status: not-implemented
       security:
       - accessCookie: []
@@ -1010,31 +1018,9 @@ paths:
                 type: object
                 properties:
                   location:
-                    nullable: true
-                    type: object
-                    properties:
-                      source:
-                        type: string
-                        enum:
-                        - gps
-                        - manual
-                      gpsConsent:
-                        type: boolean
-                      label:
-                        type: string
-                        description: Display name of the city or neighborhood.
-                      latitude:
-                        type: number
-                        minimum: -90
-                        maximum: 90
-                      longitude:
-                        type: number
-                        minimum: -180
-                        maximum: 180
-                    required:
-                    - source
-                    - gpsConsent
-                    - label
+                    $ref: '#/components/schemas/ProposedOwnLocation'
+              example:
+                location: null
         '400':
           description: Invalid input (draft).
           content:
@@ -1065,17 +1051,13 @@ paths:
       - M2-C · Location
       summary: '[Not implemented · Draft] Save or update my location'
       description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
-
-        Use GPS only with explicit consent. Users who decline GPS must manually enter a city or neighborhood to use matching. Proposed contract: source=gps requires consent and coordinates; manual accepts a location name.
-
-        **Open questions / Discussion:** Conditionally required fields; geocoding manual input and handling failures; consent withdrawal semantics; coordinate precision and retention; public location and distance calculation. Validation of source/gpsConsent combinations will be finalized during implementation.
-
-        Write requests require an allowed Origin, as with the existing authentication endpoints.
+        Save consented GPS coordinates or a manual city/neighborhood selected by locationId. Validate coordinates and resolve manual candidates on the server. Clearing location revokes consent and removes coordinates; matching remains unavailable until a location is provided. Requires authentication and an allowed Origin.
       x-implementation-status: not-implemented
       security:
       - accessCookie: []
       responses:
+        '503':
+          description: Location provider unavailable (proposed).
         '200':
           description: Proposed success response.
           content:
@@ -1084,7 +1066,7 @@ paths:
                 type: object
                 properties:
                   location:
-                    $ref: '#/components/schemas/Location'
+                    $ref: '#/components/schemas/ProposedOwnLocation'
         '400':
           description: Invalid input (draft).
           content:
@@ -1115,24 +1097,34 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Location'
+              oneOf:
+              - $ref: '#/components/schemas/GpsLocationRequest'
+              - $ref: '#/components/schemas/ManualLocationRequest'
+              - $ref: '#/components/schemas/ClearLocationRequest'
+            examples:
+              gps:
+                value: {source: gps, gpsConsent: true, latitude: 48.8566, longitude: 2.3522}
+              manual:
+                value: {source: manual, gpsConsent: false, locationId: candidate-1}
+              clear:
+                value: {source: null, gpsConsent: false}
   /api/users/{id}/likes:
     post:
       tags:
       - M2-D · User interactions
       summary: '[Not implemented · Draft] Like a user'
       description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
-
-        The current user must have a profile picture. Mutual likes result in connected=true. The server checks the photo, target user and blocking relationship.
-
-        **Open questions / Discussion:** Disallowing self-likes; idempotency and status codes for repeated requests; target photo/completion requirements; and preventing duplicate matches and notifications during concurrent mutual likes.
-
-        Write requests require an allowed Origin, as with the existing authentication endpoints.
+        Like an eligible user's profile photo. Require the caller's primary photo and no block in either direction. A new like returns 201; a repeated like returns 200 without another event. Mutual likes create a connection. Reject self-likes with 400, missing caller photo with 403 and hidden/missing targets with 404. Requires authentication and an allowed Origin.
       x-implementation-status: not-implemented
       security:
       - accessCookie: []
       responses:
+        '201':
+          description: Proposed new like.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Relationship'
         '200':
           description: Proposed success response.
           content:
@@ -1185,23 +1177,13 @@ paths:
       - M2-D · User interactions
       summary: '[Not implemented · Draft] Unlike or disconnect'
       description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
-
-        Unliking removes the connection and chat permission, and restricts subsequent notifications from that user. A connected partner must receive a disconnection notification.
-
-        **Open questions / Discussion:** Ordering the disconnection notification before restricting later notifications; lifting restrictions after liking again; repeated unlike requests; retaining existing messages; and revoking permissions on live connections.
-
-        Write requests require an allowed Origin, as with the existing authentication endpoints.
+        Remove the caller's outgoing like and disable the connection and chat. Preserve message history and suppress subsequent notifications from the target to the caller. Record one disconnection notification for a previously connected partner, subject to blocking. Re-liking clears only the caller's suppression. Return 204 when already absent. Requires authentication and an allowed Origin.
       x-implementation-status: not-implemented
       security:
       - accessCookie: []
       responses:
-        '200':
-          description: Proposed success response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Relationship'
+        '204':
+          description: Proposed action applied or already in the requested state. No body.
         '400':
           description: Invalid input (draft).
           content:
@@ -1249,11 +1231,7 @@ paths:
       - M2-D · User interactions
       summary: '[Not implemented · Draft] List received likes'
       description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
-
-        List users who have liked the current user.
-
-        **Open questions / Discussion:** Sorting, pagination, excluding blocked users and removing withdrawn likes.
+        List active incoming likes, excluding blocking relationships. Order by likedAt descending, then user ID. Use limit/offset pagination. Requires authentication.
       x-implementation-status: not-implemented
       security:
       - accessCookie: []
@@ -1292,26 +1270,27 @@ paths:
       parameters:
       - name: limit
         in: query
-        description: Proposed page size. Default and maximum are undecided.
+        description: Proposed page size.
         schema:
           type: integer
           minimum: 1
-      - name: cursor
+          maximum: 50
+          default: 20
+      - name: offset
         in: query
-        description: The nextCursor from the previous response. Sorting policy is undecided.
+        description: Number of entries to skip in the sorted results.
         schema:
-          type: string
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
   /api/users/me/visitors:
     get:
       tags:
       - M2-D · User interactions
       summary: '[Not implemented · Draft] List profile visitors'
       description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
-
-        List users who have visited the current user's profile.
-
-        **Open questions / Discussion:** All visit events versus the latest visit per user; repeat-visit notification frequency; excluding self-visits; blocked users; and retention periods.
+        List one entry per visitor with the latest visitedAt; do not count visits. Exclude self-visits and blocking relationships. Order by visitedAt descending, then user ID. Only explicit profile views generate visit events; exclude image loads, prefetch and duplicate retries. Requires authentication.
       x-implementation-status: not-implemented
       security:
       - accessCookie: []
@@ -1350,38 +1329,33 @@ paths:
       parameters:
       - name: limit
         in: query
-        description: Proposed page size. Default and maximum are undecided.
+        description: Proposed page size.
         schema:
           type: integer
           minimum: 1
-      - name: cursor
+          maximum: 50
+          default: 20
+      - name: offset
         in: query
-        description: The nextCursor from the previous response. Sorting policy is undecided.
+        description: Number of entries to skip in the sorted results.
         schema:
-          type: string
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
   /api/users/{id}/blocks:
     post:
       tags:
-      - M2-D · User interactions
+      - M2-E · Blocking reports and fame
       summary: '[Not implemented · Draft] Block a user'
       description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
-
-        Exclude users in a blocking relationship from search and recommendations, and restrict chat and notifications.
-
-        **Open questions / Discussion:** Public profile access in both directions; removing existing likes/connections; retaining messages; disallowing self-blocking; repeated requests; and event ordering.
-
-        Write requests require an allowed Origin, as with the existing authentication endpoints.
+        Block a user without deleting likes or message history. A block in either direction prevents profile/photo access, connection, chat and notifications, and hides the user from discovery. Reject self-blocks with 400 and missing targets with 404. Repeated requests return 204. Requires authentication and an allowed Origin.
       x-implementation-status: not-implemented
       security:
       - accessCookie: []
       responses:
-        '200':
-          description: Proposed success response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Message'
+        '204':
+          description: Proposed action applied or already in the requested state. No body.
         '400':
           description: Invalid input (draft).
           content:
@@ -1425,16 +1399,10 @@ paths:
           minimum: 1
     delete:
       tags:
-      - M2-D · User interactions
+      - M2-E · Blocking reports and fame
       summary: '[Not implemented · Draft] Unblock a user'
       description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
-
-        Remove a block set by the current user.
-
-        **Open questions / Discussion:** Whether to restore previous likes/connections automatically; which notification restrictions to lift; a block still maintained by the other user; and repeated requests.
-
-        Write requests require an allowed Origin, as with the existing authentication endpoints.
+        Remove only the caller's block. A connection becomes available again only if mutual likes remain and neither side blocks the other. Do not recreate withdrawn likes or clear unlike-based notification restrictions. Repeated requests return 204. Requires authentication and an allowed Origin.
       x-implementation-status: not-implemented
       security:
       - accessCookie: []
@@ -1479,20 +1447,16 @@ paths:
   /api/users/{id}/reports:
     post:
       tags:
-      - M2-D · User interactions
+      - M2-E · Blocking reports and fame
       summary: '[Not implemented · Draft] Report a fake account'
       description: |-
-        **Status: Not implemented / Proposed contract for frontend discussion.** Request fields, response structures and status codes will be finalized during implementation. This draft does not guarantee current runtime behavior; Try it out is not a contract test.
-
-        Accept a fake-account report. Proposed policy: reporting and blocking are separate actions.
-
-        **Open questions / Discussion:** Whether details are required and their length limit; duplicate/self-reports; request limits; automatic blocking after reporting; and report storage and review procedures.
-
-        Write requests require an allowed Origin, as with the existing authentication endpoints.
+        Store a fake-account report with reporter, target, reason and creation time. Do not automatically block or change fame. Return 201 for a new report, 204 without storing duplicate/self reports, and 404 for a missing target. Requires authentication and an allowed Origin.
       x-implementation-status: not-implemented
       security:
       - accessCookie: []
       responses:
+        '204':
+          description: Proposed duplicate or self report ignored. No body.
         '201':
           description: Proposed success response.
           content:
@@ -1530,12 +1494,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '429':
-          description: Report request limit (planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
       parameters:
       - name: id
         in: path
@@ -1552,15 +1510,58 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               properties:
                 reason:
                   type: string
                   enum:
                   - fake_account
-                details:
-                  type: string
               required:
               - reason
+  /api/users/me/blocks:
+    get:
+      tags:
+      - M2-E · Blocking reports and fame
+      summary: '[Not implemented · Draft] List my blocks'
+      description: |-
+        List blocked users with userId, username and blockedAt for unblocking. Do not include photos, location or presence. Order by blockedAt descending, then user ID. Use limit/offset pagination. Requires authentication.
+      x-implementation-status: not-implemented
+      security:
+      - accessCookie: []
+      parameters:
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      - name: offset
+        in: query
+        schema: {type: integer, minimum: 0, maximum: 2147483647, default: 0}
+      responses:
+        '200':
+          description: Proposed blocked-user page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, pagination]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [userId, username, blockedAt]
+                      properties:
+                        userId: {type: integer, format: int64}
+                        username: {type: string}
+                        blockedAt: {type: string, format: date-time}
+                  pagination:
+                    $ref: '#/components/schemas/ProposedPagination'
+              example:
+                items: []
+                pagination: {limit: 20, offset: 0, total: 0, hasMore: false}
+        '400':
+          description: Invalid pagination.
+        '401':
+          description: Authentication required.
 components:
   parameters:
     PhotoId:
@@ -1604,6 +1605,87 @@ components:
     PhotoServerError:
       description: Unhandled database, storage or server error. A JSON error body is not guaranteed.
   schemas:
+    ProposedPagination:
+      type: object
+      required: [limit, offset, total, hasMore]
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+        offset:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 0
+        hasMore:
+          type: boolean
+    ProposedOwnLocation:
+      type: object
+      nullable: true
+      required: [source, gpsConsent, label, latitude, longitude]
+      properties:
+        source:
+          type: string
+          enum: [gps, manual]
+        gpsConsent:
+          type: boolean
+        label:
+          type: string
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+    GpsLocationRequest:
+      type: object
+      additionalProperties: false
+      required: [source, gpsConsent, latitude, longitude]
+      properties:
+        source:
+          type: string
+          enum: [gps]
+        gpsConsent:
+          type: boolean
+          enum: [true]
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+    ManualLocationRequest:
+      type: object
+      additionalProperties: false
+      required: [source, gpsConsent, locationId]
+      properties:
+        source:
+          type: string
+          enum: [manual]
+        gpsConsent:
+          type: boolean
+          enum: [false]
+        locationId:
+          type: string
+          minLength: 1
+    ClearLocationRequest:
+      type: object
+      additionalProperties: false
+      required: [source, gpsConsent]
+      properties:
+        source:
+          type: string
+          nullable: true
+          enum: [null]
+        gpsConsent:
+          type: boolean
+          enum: [false]
     Error:
       type: object
       properties:
@@ -1954,13 +2036,11 @@ components:
               likedAt:
                 type: string
                 format: date-time
-        nextCursor:
-          type: string
-          nullable: true
-          description: Cursor pagination is proposed. Sorting, duplicate handling and maximum limit are undecided.
+        pagination:
+          $ref: '#/components/schemas/ProposedPagination'
       required:
       - items
-      - nextCursor
+      - pagination
     VisitorList:
       type: object
       properties:
@@ -1974,10 +2054,8 @@ components:
               visitedAt:
                 type: string
                 format: date-time
-        nextCursor:
-          type: string
-          nullable: true
-          description: Cursor pagination is proposed. Sorting, duplicate handling and maximum limit are undecided.
+        pagination:
+          $ref: '#/components/schemas/ProposedPagination'
       required:
       - items
-      - nextCursor
+      - pagination

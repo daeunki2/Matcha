@@ -237,13 +237,7 @@ paths:
       - Authentication
       summary: Get the authenticated user
       description: |-
-        Requires a valid access JWT and a matching server-side session that is neither revoked
-        nor expired. profileCompleted and permissions are implemented M2 scaffolding: completion currently
-        means only that a user_profiles row exists. canBrowseProfiles, canLike and canChat all mirror
-        that boolean; they do not yet check required fields, photos, matching or blocking. Treat them as
-        incomplete policy signals, not authorization for a particular target. The frontend login and OAuth callback currently read the legacy profile_completed property to
-        choose /dashboard or /my_profile; they must migrate to the HTTP field profileCompleted.
-        M2 must define completion criteria and enforce target-specific permissions.
+        Return the authenticated user with profileCompleted and permissions. Requires a valid access token and an active session. Completion currently checks only whether a profile row exists; browse, like and chat flags mirror that value and do not yet enforce photo or relationship rules.
       security:
       - accessCookie: []
       responses:

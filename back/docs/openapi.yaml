@@ -2,16 +2,6 @@ openapi: 3.0.3
 info:
   title: Matcha API
   version: 1.0.0
-  description: |-
-    Matcha API documentation.
-
-    HTTP JSON property names use camelCase, including nested objects and arrays. Backend Python and database names remain snake_case. Cookie names, URL paths, query parameters, OAuth provider fields and string values are unchanged.
-
-    For /api/ JSON requests, camelCase keys are normalized to snake_case internally; existing snake_case request keys are also accepted. Responses use camelCase. Do not send both spellings of the same key: for example, firstName together with first_name returns HTTP 400 with {"message": "Duplicate JSON key after conversion."}. Origin validation runs before JSON normalization. Error message text is not renamed.
-
-    Authentication APIs are implemented. M2 APIs are proposals unless marked otherwise.
-
-    **[Not implemented · Draft]** endpoints are unavailable. Open questions will be resolved during implementation.
 servers:
 - url: /
   description: Same origin as the documentation
@@ -20,13 +10,15 @@ tags:
   description: Registration, email verification and cookie-based sessions.
 - name: Health
 - name: M2-A · Profiles and accounts
-  description: "Basic profile editing, name updates, email changes and basic public profile retrieval are implemented. Public profile extensions and completion policies remain in progress."
+  description: Profiles, account details and email changes.
 - name: M2-B · Interests and photos
-  description: "Search and replace interests, upload and manage up to five photos, and retrieve your own photo images. Users must select at least 3 interests (maximum 200)."
+  description: Interest tags, profile photos and gallery editing.
 - name: M2-C · Location
-  description: "M2 is not yet complete. Support explicit GPS consent, city/neighborhood search and manual location input. Discuss geocoding, consent withdrawal and public location precision."
+  description: GPS consent and manual city or neighborhood location.
 - name: M2-D · User interactions
-  description: "M2 is not yet complete. Covers visits, likes, connections, blocks, reports and Fame Rating. Real-time delivery integrates with milestone M4."
+  description: Profile visits, likes and mutual connections.
+- name: M2-E · Blocking reports and fame
+  description: Blocking, fake-account reports and fame rating.
 paths:
   /health:
     get:
@@ -111,6 +103,8 @@ paths:
     $ref: ./m2.yaml#/paths/~1api~1users~1me~1visitors
   /api/users/{id}/blocks:
     $ref: ./m2.yaml#/paths/~1api~1users~1{id}~1blocks
+  /api/users/me/blocks:
+    $ref: ./m2.yaml#/paths/~1api~1users~1me~1blocks
   /api/users/{id}/reports:
     $ref: ./m2.yaml#/paths/~1api~1users~1{id}~1reports
 components:
