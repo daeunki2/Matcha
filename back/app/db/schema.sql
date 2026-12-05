@@ -113,20 +113,15 @@ CREATE TABLE user_photos (
         REFERENCES users(id) ON DELETE CASCADE,
 
     storage_key TEXT NOT NULL UNIQUE,
-    position SMALLINT NOT NULL,
     is_primary BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
     CONSTRAINT valid_storage_key
-        CHECK (LENGTH(TRIM(storage_key)) > 0),
-
-    CONSTRAINT valid_photo_position
-        CHECK (position BETWEEN 1 AND 5),
-
-    CONSTRAINT unique_user_photo_position
-        UNIQUE (user_id, position)
-        DEFERRABLE INITIALLY IMMEDIATE
+        CHECK (LENGTH(TRIM(storage_key)) > 0)
 );
+
+CREATE INDEX user_photos_user_id_idx
+    ON user_photos (user_id);
 
 CREATE UNIQUE INDEX user_photos_one_primary_per_user_idx
     ON user_photos (user_id)

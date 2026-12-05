@@ -29,26 +29,19 @@ def upload_user_photo(user_id, image):
             if user is None:
                 raise ValueError("User not found.")
 
-            rows = conn.execute(
+            photo_count = conn.execute(
                 """
-                SELECT position
+                SELECT COUNT(*)
                 FROM user_photos
                 WHERE user_id = %s
-                ORDER BY position ASC
                 """,
                 (user_id,)
-            ).fetchall()
+            ).fetchone()[0]
 
-            if len(rows) >= MAX_PHOTOS:
+            if photo_count >= MAX_PHOTOS:
                 raise Conflict("Maximum number of photos reached.")
 
-            used_positions = {row[0] for row in rows}
-
-            for position in range(1, MAX_PHOTOS + 1):
-                if position not in used_positions:
-                    break
-
-            is_primary = not rows
+            is_primary = photo_count == 0
 
             storage_key = photo_storage.save_photo(image)
 
@@ -57,13 +50,12 @@ def upload_user_photo(user_id, image):
                 INSERT INTO user_photos (
                     user_id,
                     storage_key,
-                    position,
                     is_primary
                 )
-                VALUES (%s, %s, %s, %s)
-                RETURNING id, position, is_primary, created_at
+                VALUES (%s, %s, %s)
+                RETURNING id, is_primary, created_at
                 """,
-                (user_id, storage_key, position, is_primary)
+                (user_id, storage_key, is_primary)
             ).fetchone()
 
     except Exception:
@@ -76,11 +68,11 @@ def upload_user_photo(user_id, image):
 
     return {
         "id": row[0],
-        "position": row[1],
-        "is_primary": row[2],
-        "created_at": row[3].isoformat(),
+        "is_primary": row[1],
+        "created_at": row[2].isoformat(),
         "url": f"/api/photos/{row[0]}"
     }
+
 
 def set_primary_photo(user_id, photo_id):
     """Set an existing photo as the primary photo."""
@@ -127,16 +119,15 @@ def set_primary_photo(user_id, photo_id):
             UPDATE user_photos
             SET is_primary = TRUE
             WHERE id = %s AND user_id = %s
-            RETURNING id, position, is_primary, created_at
+            RETURNING id, is_primary, created_at
             """,
             (photo_id, user_id)
         ).fetchone()
 
     return {
         "id": row[0],
-        "position": row[1],
-        "is_primary": row[2],
-        "created_at": row[3].isoformat(),
+        "is_primary": row[1],
+        "created_at": row[2].isoformat(),
         "url": f"/api/photos/{row[0]}"
     }
 
@@ -183,7 +174,7 @@ def delete_user_photo(user_id, photo_id):
                     SELECT id
                     FROM user_photos
                     WHERE user_id = %s
-                    ORDER BY position ASC
+                    ORDER BY created_at ASC, id ASC
                     LIMIT 1
                 )
                 """,
@@ -196,6 +187,7 @@ def delete_user_photo(user_id, photo_id):
         logger.exception("Failed to delete stored photo.")
 
     return True
+
 
 def get_photo_path(user_id, photo_id):
     """Return the path of a photo accessible to the user."""
