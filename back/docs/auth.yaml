@@ -27,7 +27,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                anyOf:
+                - $ref: '#/components/schemas/JsonKeyCollision'
+                - $ref: '#/components/schemas/Error'
               examples:
                 json:
                   value:
@@ -236,11 +238,12 @@ paths:
       summary: Get the authenticated user
       description: |-
         Requires a valid access JWT and a matching server-side session that is neither revoked
-        nor expired. profile_completed and permissions are implemented M2 scaffolding: completion currently
-        means only that a user_profiles row exists. can_browse_profiles, can_like and can_chat all mirror
+        nor expired. profileCompleted and permissions are implemented M2 scaffolding: completion currently
+        means only that a user_profiles row exists. canBrowseProfiles, canLike and canChat all mirror
         that boolean; they do not yet check required fields, photos, matching or blocking. Treat them as
-        incomplete policy signals, not authorization for a particular target. The frontend currently does
-        not consume these fields. M2 must define completion criteria and enforce target-specific permissions.
+        incomplete policy signals, not authorization for a particular target. The frontend login and OAuth callback currently read the legacy profile_completed property to
+        choose /dashboard or /my_profile; they must migrate to the HTTP field profileCompleted.
+        M2 must define completion criteria and enforce target-specific permissions.
       security:
       - accessCookie: []
       responses:
@@ -253,16 +256,16 @@ paths:
               example:
                 id: 1
                 username: alex
-                first_name: Alex
-                last_name: Martin
+                firstName: Alex
+                lastName: Martin
                 email: alex@example.com
-                is_verified: true
-                profile_completed: false
+                isVerified: true
+                profileCompleted: false
                 permissions:
-                  can_edit_profile: true
-                  can_browse_profiles: false
-                  can_like: false
-                  can_chat: false
+                  canEditProfile: true
+                  canBrowseProfiles: false
+                  canLike: false
+                  canChat: false
         '401':
           description: Missing or invalid access JWT, invalid claims, or no matching active user/session.
           content:
@@ -441,20 +444,22 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required:
-                - code
-                - message
-                properties:
-                  code:
-                    type: string
-                    enum:
-                    - INVALID_REQUEST
-                    - INVALID_RESET_TOKEN
-                    - PASSWORD_REQUIRED
-                    - PASSWORD_INVALID
-                  message:
-                    type: string
+                anyOf:
+                - $ref: '#/components/schemas/JsonKeyCollision'
+                - type: object
+                  required:
+                  - code
+                  - message
+                  properties:
+                    code:
+                      type: string
+                      enum:
+                      - INVALID_REQUEST
+                      - INVALID_RESET_TOKEN
+                      - PASSWORD_REQUIRED
+                      - PASSWORD_INVALID
+                    message:
+                      type: string
               examples:
                 invalidRequest:
                   value:
@@ -663,7 +668,7 @@ paths:
         Requires the browser's pending_oauth cookie and an allowed Origin. No Matcha access token, refresh token or X-CSRF-Token is required. Origin validation runs first; the route then checks cookie presence, JSON body and username in that order. Additional JSON fields are ignored. Provider, email and provider user ID come exclusively from the pending record.
         The DB record expires after 10 minutes. SELECT FOR UPDATE, user INSERT and pending-record DELETE occur in one transaction. Names and password remain NULL; is_verified is set true for both providers. UNIQUE constraints enforce username/email/provider identity uniqueness. A uniqueness failure rolls back and keeps the pending record; the response does not distinguish which constraint failed. Replay after success returns 401.
         Submit the username collected after the callback redirects with status=username_required. That URL status does not authorize signup; the pending_oauth cookie and its unexpired DB record are required.
-        After account creation commits, the existing login helper creates the Matcha session and JWTs in separate DB operations. Session issuance is not atomic with account creation/pending consumption. Success returns 201 JSON without redirect_url or Location. Only successful completion clears pending_oauth. No /oauth/pending inspection route exists.
+        After account creation commits, the existing login helper creates the Matcha session and JWTs in separate DB operations. Session issuance is not atomic with account creation/pending consumption. Success returns 201 JSON without redirectUrl or Location. Only successful completion clears pending_oauth. No /oauth/pending inspection route exists.
         An allowed browser Origin is required before route validation. Missing, null or unlisted Origin returns 403 Forbidden origin. Swagger at localhost:5001 or 127.0.0.1:5001 works in development; browsers supply Origin automatically. For curl/API clients, supply Origin explicitly.
       requestBody:
         required: true
@@ -726,6 +731,15 @@ paths:
           $ref: '#/components/responses/ForbiddenOrigin'
 components:
   schemas:
+    JsonKeyCollision:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          enum: [Duplicate JSON key after conversion.]
+      example:
+        message: Duplicate JSON key after conversion.
     Email:
       type: string
       maxLength: 255
@@ -737,8 +751,8 @@ components:
       - username
       - email
       - password
-      - first_name
-      - last_name
+      - firstName
+      - lastName
       properties:
         username:
           type: string
@@ -754,12 +768,12 @@ components:
           pattern: \S
           description: Must contain a non-whitespace character and achieve zxcvbn score >= 2. No explicit
             maximum length in the request validator.
-        first_name:
+        firstName:
           type: string
           minLength: 1
           pattern: \S
           maxLength: 100
-        last_name:
+        lastName:
           type: string
           minLength: 1
           pattern: \S
@@ -830,11 +844,11 @@ components:
       required:
       - id
       - username
-      - first_name
-      - last_name
+      - firstName
+      - lastName
       - email
-      - is_verified
-      - profile_completed
+      - isVerified
+      - profileCompleted
       - permissions
       properties:
         id:
@@ -842,31 +856,31 @@ components:
           format: int64
         username:
           type: string
-        first_name:
+        firstName:
           type: string
           nullable: true
-        last_name:
+        lastName:
           type: string
           nullable: true
         email:
           type: string
-        is_verified:
+        isVerified:
           type: boolean
-        profile_completed:
+        profileCompleted:
           type: boolean
           description: Current implementation only checks profile row existence. M2 required-field policy is pending.
         permissions:
           type: object
           description: Current scaffolding; target-specific authorization is not implemented by these flags.
-          required: [can_edit_profile, can_browse_profiles, can_like, can_chat]
+          required: [canEditProfile, canBrowseProfiles, canLike, canChat]
           properties:
-            can_edit_profile:
+            canEditProfile:
               type: boolean
-            can_browse_profiles:
+            canBrowseProfiles:
               type: boolean
-            can_like:
+            canLike:
               type: boolean
-            can_chat:
+            canChat:
               type: boolean
     OAuthCompleteRequest:
       type: object
@@ -948,8 +962,8 @@ x-current-implementation-notes:
     The backend supplies the modal signal; it does not render a username modal or check profile completion.
   - GET /api/auth/oauth/pending is absent and intentionally not documented as an executable route. Discuss
     its contract with the frontend teammate before implementing.
-  - No redirect_url is returned by signup completion. The actual Edit Profile Angular route remains to
-    be agreed.
+  - No redirectUrl JSON field is returned by signup completion. The Angular profile route is /my_profile;
+    login and OAuth callback navigation must migrate from profile_completed to profileCompleted.
   - 42 callback checks email presence, not email verification; completed social accounts are nevertheless
     marked verified.
   - No explicit PKCE configuration, custom OAuth transaction table, X-CSRF-Token check or OAuth cache/referrer

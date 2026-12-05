@@ -5,6 +5,10 @@ info:
   description: |-
     Matcha API documentation.
 
+    HTTP JSON property names use camelCase, including nested objects and arrays. Backend Python and database names remain snake_case. Cookie names, URL paths, query parameters, OAuth provider fields and string values are unchanged.
+
+    For /api/ JSON requests, camelCase keys are normalized to snake_case internally; existing snake_case request keys are also accepted. Responses use camelCase. Do not send both spellings of the same key: for example, firstName together with first_name returns HTTP 400 with {"message": "Duplicate JSON key after conversion."}. Origin validation runs before JSON normalization. Error message text is not renamed.
+
     Authentication APIs are implemented. M2 APIs are proposals unless marked otherwise.
 
     **[Not implemented · Draft]** endpoints are unavailable. Open questions will be resolved during implementation.

@@ -7,7 +7,7 @@ paths:
       description: |-
         **Status: Basic field retrieval implemented / M2 extensions not implemented.**
 
-        The current response contains a profile object with user_id, gender, sexual_preference, bio and birth_date. If no profile row exists, it returns {"profile": null}.
+        The current response contains a profile object with userId, gender, sexualPreference, bio and birthDate. If no profile row exists, it returns {"profile": null}.
 
         **Open questions / Discussion:** Decide whether to include interests/photos and a list of missing fields in this response or provide separate retrieval APIs. These fields are not currently included.
 
@@ -27,28 +27,28 @@ paths:
                     nullable: true
                     type: object
                     properties:
-                      user_id:
+                      userId:
                         type: integer
                         format: int64
                       gender:
                         type: string
                         nullable: true
-                      sexual_preference:
+                      sexualPreference:
                         type: string
                         nullable: true
                       bio:
                         type: string
                         nullable: true
-                      birth_date:
+                      birthDate:
                         type: string
                         format: date
                         nullable: true
                     required:
-                    - user_id
+                    - userId
                     - gender
-                    - sexual_preference
+                    - sexualPreference
                     - bio
-                    - birth_date
+                    - birthDate
                 required:
                 - profile
               examples:
@@ -60,11 +60,11 @@ paths:
                   summary: Current basic-field response
                   value:
                     profile:
-                      user_id: 1
+                      userId: 1
                       gender: null
-                      sexual_preference: null
+                      sexualPreference: null
                       bio: null
-                      birth_date: null
+                      birthDate: null
         '401':
           description: A valid access cookie and database session are required.
           content:
@@ -76,7 +76,7 @@ paths:
       - M2-A · Profiles and accounts
       summary: '[Implemented] Create or update my profile'
       description: |-
-        Requires authentication and an allowed Origin. Send a non-empty JSON object containing only gender, sexual_preference, bio and/or birth_date.
+        Requires authentication and an allowed Origin. Send a non-empty JSON object containing only gender, sexualPreference, bio and/or birthDate.
 
         Omitted fields remain unchanged on update; null clears a field. See the request schema for allowed values and validation rules.
 
@@ -98,18 +98,21 @@ paths:
                     $ref: '#/components/schemas/CurrentProfile'
               example:
                 profile:
-                  user_id: 1
+                  userId: 1
                   gender: null
-                  sexual_preference: null
+                  sexualPreference: null
                   bio: Hello!
-                  birth_date: null
+                  birthDate: null
         '400':
-          description: Invalid JSON, empty object, unknown fields, invalid field values or age below 18.
+          description: Invalid JSON, empty object, unknown fields, invalid field values, age below 18, or duplicate keys after JSON normalization.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Message'
               examples:
+                duplicateJsonKey:
+                  value:
+                    message: Duplicate JSON key after conversion.
                 invalidObject:
                   value:
                     message: Non-empty JSON object required.
@@ -171,14 +174,14 @@ paths:
               clearField:
                 summary: Clear the birth date
                 value:
-                  birth_date: null
+                  birthDate: null
               profileFields:
                 summary: Save all basic fields
                 value:
                   gender: woman
-                  sexual_preference: bisexual
+                  sexualPreference: bisexual
                   bio: I enjoy hiking.
-                  birth_date: '1995-06-15'
+                  birthDate: '1995-06-15'
   /api/users/{id}/profile:
     get:
       tags:
@@ -189,7 +192,7 @@ paths:
 
         Requires a valid access cookie and an active matching session. The target must have a verified email and a user_profiles row; otherwise returns 404. Self-lookup is allowed. Neither the viewer's nor the target's profile completeness is checked beyond the target row's existence.
 
-        Returns a profile object containing user_id, username, first_name, last_name, gender, sexual_preference, bio, age and birth_date. Birth date is returned as a YYYY-MM-DD string, or null when unset. Age is calculated by the database from birth_date and is null when birth_date is null. Email and authentication data are not returned.
+        Returns a profile object containing userId, username, firstName, lastName, gender, sexualPreference, bio, age and birthDate. Birth date is returned as a YYYY-MM-DD string, or null when unset. Age is calculated by the database from the birth_date column and is null when birthDate is null. Email and authentication data are not returned.
 
         Visits are not recorded and blocking is not checked. Photos, interests, location, Fame Rating, online status and relationship information are not returned.
 
@@ -211,15 +214,15 @@ paths:
                     $ref: '#/components/schemas/PublicProfile'
               example:
                 profile:
-                  user_id: 2
+                  userId: 2
                   username: alex
-                  first_name: Alex
-                  last_name: Martin
+                  firstName: Alex
+                  lastName: Martin
                   gender: null
-                  sexual_preference: null
+                  sexualPreference: null
                   bio: Hello!
                   age: null
-                  birth_date: null
+                  birthDate: null
         '401':
           description: A valid access cookie and database session are required.
           content:
@@ -254,7 +257,7 @@ paths:
       tags:
       - M2-A · Profiles and accounts
       summary: '[Implemented] Update account details'
-      description: Requires authentication and an allowed Origin. Update first_name and/or last_name; omitted fields
+      description: Requires authentication and an allowed Origin. Update firstName and/or lastName; omitted fields
         remain unchanged. Username and email are not accepted. Returns a user object.
       x-implementation-status: implemented
       security:
@@ -297,8 +300,8 @@ paths:
                 user:
                   id: 1
                   username: alice
-                  first_name: Alice
-                  last_name: Martin
+                  firstName: Alice
+                  lastName: Martin
         '400':
           description: Empty or invalid JSON, unknown fields or invalid names.
           content:
@@ -325,8 +328,8 @@ paths:
             schema:
               $ref: '#/components/schemas/AccountPatch'
             example:
-              first_name: Alice
-              last_name: Martin
+              firstName: Alice
+              lastName: Martin
   /api/users/me/email-change:
     post:
       tags:
@@ -436,23 +439,23 @@ paths:
             schema:
               type: object
               required:
-              - new_email
-              - current_password
+              - newEmail
+              - currentPassword
               additionalProperties: false
               properties:
-                new_email:
+                newEmail:
                   type: string
                   maxLength: 255
                   pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
                   description: No trimming or case normalization. Must differ from the current address and not belong
                     to another user.
-                current_password:
+                currentPassword:
                   type: string
                   format: password
                   minLength: 1
             example:
-              new_email: alice.new@example.com
-              current_password: CurrentPassword123!
+              newEmail: alice.new@example.com
+              currentPassword: CurrentPassword123!
   /api/users/me/email-change/verify:
     post:
       tags:
@@ -568,7 +571,7 @@ paths:
 
         Requires a valid access cookie and an active matching session. Search is a case-insensitive substring match on tag names. Leading/trailing whitespace is stripped and q is lowercased before validation. Percent signs, underscores and backslashes are treated as literal search characters. An omitted or empty q lists all tags using pagination.
 
-        Results are sorted by name ASC, then id ASC. Pagination uses limit and offset; total counts all matching tags and has_more indicates whether offset plus the returned count is below total. No matches return interests=[] and total=0.
+        Results are sorted by name ASC, then id ASC. Pagination uses limit and offset; total counts all matching tags and hasMore indicates whether offset plus the returned count is below total. No matches return interests=[] and total=0.
       x-implementation-status: implemented
       security:
       - accessCookie: []
@@ -608,7 +611,7 @@ paths:
                   limit: 20
                   offset: 0
                   total: 1
-                  has_more: false
+                  hasMore: false
         '400':
           description: Search text exceeds 50 characters after normalization, or limit/offset are invalid.
           content:
@@ -646,7 +649,7 @@ paths:
       description: |-
         **Status: Implemented.** Requires a valid access cookie, an active matching session and an allowed Origin.
 
-        **You must select at least 3 interests (maximum 200).** Send the complete desired selection as interest_ids. This replaces all existing selections; it does not append to them. Empty arrays and selections with fewer than 3 interests return 400, so this endpoint cannot clear all interests.
+        **You must select at least 3 interests (maximum 200).** Send the complete desired selection as interestIds. This replaces all existing selections; it does not append to them. Empty arrays and selections with fewer than 3 interests return 400, so this endpoint cannot clear all interests.
 
         IDs must be unique integers between 1 and 9223372036854775807 and must exist in the interests catalog. Strings, booleans, duplicate IDs and unknown IDs are rejected. Use GET /api/interests to find existing tags. Additional JSON object fields are ignored.
 
@@ -661,9 +664,9 @@ paths:
             schema:
               type: object
               required:
-              - interest_ids
+              - interestIds
               properties:
-                interest_ids:
+                interestIds:
                   type: array
                   description: Complete selection of at least 3 and at most 200 distinct existing interest IDs.
                   minItems: 3
@@ -675,7 +678,7 @@ paths:
                     minimum: 1
                     maximum: 9223372036854775807
             example:
-              interest_ids: [1, 2, 3]
+              interestIds: [1, 2, 3]
       responses:
         '200':
           description: All previous interests replaced with the requested selection.
@@ -693,7 +696,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/Interest'
         '400':
-          description: Invalid JSON object, invalid interest_ids, or user no longer found during replacement.
+          description: Invalid JSON object, invalid interestIds, or user no longer found during replacement.
           content:
             application/json:
               schema:
@@ -749,7 +752,7 @@ paths:
       description: |-
         Requires an access cookie, an active session and an allowed Origin. Send the image in the multipart photo field. Validation uses the decoded image format. Accepted formats are JPEG, PNG and WebP. The file may be up to 5 MiB, and each image dimension may be up to 4096 pixels. Animated images are rejected. The complete request body, including multipart overhead, may be up to 6 MiB.
 
-        The server applies EXIF orientation, removes image metadata and stores a JPEG with a longest side of at most 1080 pixels. Each user can store up to five photos. The first upload becomes the primary photo. New photos take the lowest available position from 1 to 5.
+        The server applies EXIF orientation, removes image metadata and stores a JPEG with a longest side of at most 1080 pixels. Each user can store up to five photos. The first upload becomes the primary photo.
       x-implementation-status: implemented
       security:
       - accessCookie: []
@@ -826,7 +829,7 @@ paths:
       - $ref: '#/components/parameters/PhotoId'
       responses:
         '200':
-          description: Metadata for the selected photo with is_primary set to true.
+          description: Metadata for the selected photo with isPrimary set to true.
           content:
             application/json:
               schema:
@@ -851,7 +854,7 @@ paths:
       - M2-B · Interests and photos
       summary: '[Implemented] Delete a photo'
       description: |-
-        Delete a photo owned by the authenticated user. Requires an allowed Origin. If the primary photo is deleted, the remaining photo with the lowest position becomes primary. If no photos remain, there is no primary selection.
+        Delete a photo owned by the authenticated user. Requires an allowed Origin. If the primary photo is deleted, the oldest remaining photo by created_at ASC, then id ASC becomes primary. If no photos remain, there is no primary selection.
 
         The server attempts to remove the image file after committing the database change. File cleanup failures are logged and the response remains 204.
       x-implementation-status: implemented
@@ -1015,7 +1018,7 @@ paths:
                         enum:
                         - gps
                         - manual
-                      gps_consent:
+                      gpsConsent:
                         type: boolean
                       label:
                         type: string
@@ -1030,7 +1033,7 @@ paths:
                         maximum: 180
                     required:
                     - source
-                    - gps_consent
+                    - gpsConsent
                     - label
         '400':
           description: Invalid input (draft).
@@ -1066,7 +1069,7 @@ paths:
 
         Use GPS only with explicit consent. Users who decline GPS must manually enter a city or neighborhood to use matching. Proposed contract: source=gps requires consent and coordinates; manual accepts a location name.
 
-        **Open questions / Discussion:** Conditionally required fields; geocoding manual input and handling failures; consent withdrawal semantics; coordinate precision and retention; public location and distance calculation. Validation of source/gps_consent combinations will be finalized during implementation.
+        **Open questions / Discussion:** Conditionally required fields; geocoding manual input and handling failures; consent withdrawal semantics; coordinate precision and retention; public location and distance calculation. Validation of source/gpsConsent combinations will be finalized during implementation.
 
         Write requests require an allowed Origin, as with the existing authentication endpoints.
       x-implementation-status: not-implemented
@@ -1295,7 +1298,7 @@ paths:
           minimum: 1
       - name: cursor
         in: query
-        description: The next_cursor from the previous response. Sorting policy is undecided.
+        description: The nextCursor from the previous response. Sorting policy is undecided.
         schema:
           type: string
   /api/users/me/visitors:
@@ -1353,7 +1356,7 @@ paths:
           minimum: 1
       - name: cursor
         in: query
-        description: The next_cursor from the previous response. Sorting policy is undecided.
+        description: The nextCursor from the previous response. Sorting policy is undecided.
         schema:
           type: string
   /api/users/{id}/blocks:
@@ -1634,7 +1637,7 @@ components:
           - other
           - null
           description: Exact, case-sensitive value; no trimming. Null clears the field.
-        sexual_preference:
+        sexualPreference:
           type: string
           nullable: true
           enum:
@@ -1649,7 +1652,7 @@ components:
           description: Leading and trailing whitespace is stripped before checking the 250-character limit. Empty
             or whitespace-only strings are stored as null. The limit applies to the trimmed value, not the raw request
             string.
-        birth_date:
+        birthDate:
           type: string
           nullable: true
           example: '1995-06-15'
@@ -1660,28 +1663,28 @@ components:
     CurrentProfile:
       type: object
       properties:
-        user_id:
+        userId:
           type: integer
           format: int64
         gender:
           type: string
           nullable: true
-        sexual_preference:
+        sexualPreference:
           type: string
           nullable: true
         bio:
           type: string
           nullable: true
-        birth_date:
+        birthDate:
           type: string
           format: date
           nullable: true
       required:
-      - user_id
+      - userId
       - gender
-      - sexual_preference
+      - sexualPreference
       - bio
-      - birth_date
+      - birthDate
     Interest:
       type: object
       properties:
@@ -1706,22 +1709,17 @@ components:
           type: string
           description: Same-origin path to the authenticated image endpoint.
           example: /api/photos/42
-        position:
-          type: integer
-          minimum: 1
-          maximum: 5
-        is_primary:
+        isPrimary:
           type: boolean
-        created_at:
+        createdAt:
           type: string
           format: date-time
           description: Timestamp of the original upload.
       required:
       - id
       - url
-      - position
-      - is_primary
-      - created_at
+      - isPrimary
+      - createdAt
     LocationSearchResult:
       type: object
       description: Proposed manual location candidate. Provider-specific identifiers and additional fields are undecided.
@@ -1749,7 +1747,7 @@ components:
           enum:
           - gps
           - manual
-        gps_consent:
+        gpsConsent:
           type: boolean
         label:
           type: string
@@ -1764,27 +1762,27 @@ components:
           maximum: 180
       required:
       - source
-      - gps_consent
+      - gpsConsent
       - label
     Relationship:
       type: object
       properties:
-        liked_by_me:
+        likedByMe:
           type: boolean
-        likes_me:
+        likesMe:
           type: boolean
         connected:
           type: boolean
-        can_like:
+        canLike:
           type: boolean
-        can_chat:
+        canChat:
           type: boolean
       required:
-      - liked_by_me
-      - likes_me
+      - likedByMe
+      - likesMe
       - connected
-      - can_like
-      - can_chat
+      - canLike
+      - canChat
     PublicUserSummary:
       type: object
       properties:
@@ -1793,15 +1791,15 @@ components:
           format: int64
         username:
           type: string
-        first_name:
+        firstName:
           type: string
           nullable: true
-        last_name:
+        lastName:
           type: string
           nullable: true
         age:
           type: integer
-        primary_photo:
+        primaryPhoto:
           nullable: true
           type: object
           properties:
@@ -1816,31 +1814,31 @@ components:
               type: integer
               minimum: 1
               maximum: 5
-            is_primary:
+            isPrimary:
               type: boolean
           required:
           - id
           - url
           - position
-          - is_primary
-        fame_rating:
+          - isPrimary
+        fameRating:
           type: number
           description: Formula, range and update timing are undecided.
-        location_label:
+        locationLabel:
           type: string
     AccountPatch:
       type: object
       minProperties: 1
       additionalProperties: false
       properties:
-        first_name:
+        firstName:
           type: string
           minLength: 1
           maxLength: 100
           pattern: ^[a-zA-ZÀ-ÖØ-öø-ÿŒœŠšŽžŸ'-]{1,100}$
           description: Letters in the specified ranges, apostrophes and hyphens only. No spaces, digits, trimming
             or null.
-        last_name:
+        lastName:
           type: string
           minLength: 1
           maxLength: 100
@@ -1855,46 +1853,46 @@ components:
           format: int64
         username:
           type: string
-        first_name:
+        firstName:
           type: string
           nullable: true
-        last_name:
+        lastName:
           type: string
           nullable: true
       required:
       - id
       - username
-      - first_name
-      - last_name
+      - firstName
+      - lastName
     PublicProfile:
       type: object
       description: Current public profile fields. Does not include the proposed PublicUserSummary extensions.
       required:
-      - user_id
+      - userId
       - username
-      - first_name
-      - last_name
+      - firstName
+      - lastName
       - gender
-      - sexual_preference
+      - sexualPreference
       - bio
       - age
-      - birth_date
+      - birthDate
       properties:
-        user_id:
+        userId:
           type: integer
           format: int64
         username:
           type: string
-        first_name:
+        firstName:
           type: string
           nullable: true
-        last_name:
+        lastName:
           type: string
           nullable: true
         gender:
           type: string
           nullable: true
-        sexual_preference:
+        sexualPreference:
           type: string
           nullable: true
         bio:
@@ -1903,8 +1901,8 @@ components:
         age:
           type: integer
           nullable: true
-          description: Completed years calculated using PostgreSQL AGE; null when birth_date is null.
-        birth_date:
+          description: Completed years calculated using PostgreSQL AGE; null when birthDate is null.
+        birthDate:
           type: string
           format: date
           nullable: true
@@ -1926,7 +1924,7 @@ components:
           - limit
           - offset
           - total
-          - has_more
+          - hasMore
           properties:
             limit:
               type: integer
@@ -1940,7 +1938,7 @@ components:
               type: integer
               minimum: 0
               description: Total number of tags matching q, before pagination.
-            has_more:
+            hasMore:
               type: boolean
               description: True when offset plus the returned interest count is less than total.
     ReceivedLikeList:
@@ -1953,16 +1951,16 @@ components:
             properties:
               user:
                 $ref: '#/components/schemas/PublicUserSummary'
-              liked_at:
+              likedAt:
                 type: string
                 format: date-time
-        next_cursor:
+        nextCursor:
           type: string
           nullable: true
           description: Cursor pagination is proposed. Sorting, duplicate handling and maximum limit are undecided.
       required:
       - items
-      - next_cursor
+      - nextCursor
     VisitorList:
       type: object
       properties:
@@ -1973,13 +1971,13 @@ components:
             properties:
               user:
                 $ref: '#/components/schemas/PublicUserSummary'
-              visited_at:
+              visitedAt:
                 type: string
                 format: date-time
-        next_cursor:
+        nextCursor:
           type: string
           nullable: true
           description: Cursor pagination is proposed. Sorting, duplicate handling and maximum limit are undecided.
       required:
       - items
-      - next_cursor
+      - nextCursor
