@@ -178,7 +178,7 @@ paths:
       - M2-A · Profiles and accounts
       summary: '[Partially implemented] Get a user''s public profile'
       description: |-
-        Return basic public profile fields, including age and birthDate. The target must have a verified email and a profile row; otherwise return 404. Self-viewing is allowed. Visit tracking, blocking checks, photos, interests, fame and presence are not implemented yet.
+        Return basic public profile fields, including birthDate. The frontend calculates the displayed age. The target must have a verified email and a profile row; otherwise return 404. Self-viewing is allowed. Visit tracking, blocking checks, photos, interests, fame and presence are not implemented yet.
       x-implementation-status: partial
       security:
       - accessCookie: []
@@ -203,7 +203,6 @@ paths:
                   gender: null
                   sexualPreference: null
                   bio: Hello!
-                  age: null
                   birthDate: null
         '401':
           description: A valid access cookie and database session are required.
@@ -1450,8 +1449,7 @@ paths:
       - M2-E · Blocking reports and fame
       summary: '[Not implemented · Draft] Report a fake account'
       description: |-
-        Store a fake-account report with reporter, target, reason and creation time. Do not automatically block or change fame. Return 201 for a new report, 204 without storing duplicate/self reports, and 404 for a missing target. Requires authentication and an allowed Origin.
-      x-implementation-status: not-implemented
+        Report a user as a fake account. No request body is required. Store only the reporter ID, target ID and creation time. Do not automatically block or change fame. Return 201 for a new report, 204 without storing duplicate or self-reports, and 404 for a missing target. Requires authentication and an allowed Origin.
       security:
       - accessCookie: []
       responses:
@@ -1879,8 +1877,10 @@ components:
         lastName:
           type: string
           nullable: true
-        age:
-          type: integer
+        birthDate:
+          type: string
+          format: date
+          nullable: true
         primaryPhoto:
           nullable: true
           type: object
@@ -1892,16 +1892,11 @@ components:
               type: string
               description: Proposed URL for frontend display. The URL supplied instead of a storage key and the
                 access policy are undecided.
-            position:
-              type: integer
-              minimum: 1
-              maximum: 5
             isPrimary:
               type: boolean
           required:
           - id
           - url
-          - position
           - isPrimary
         fameRating:
           type: number
@@ -1957,7 +1952,6 @@ components:
       - gender
       - sexualPreference
       - bio
-      - age
       - birthDate
       properties:
         userId:
@@ -1980,10 +1974,6 @@ components:
         bio:
           type: string
           nullable: true
-        age:
-          type: integer
-          nullable: true
-          description: Completed years calculated using PostgreSQL AGE; null when birthDate is null.
         birthDate:
           type: string
           format: date

@@ -293,7 +293,6 @@ def get_public_profile(viewer_id, target_id):
                 p.gender,
                 p.sexual_preference,
                 p.bio,
-                EXTRACT(YEAR FROM AGE(p.birth_date))::INTEGER,
                 p.birth_date
             FROM users AS u
             INNER JOIN user_profiles AS p
@@ -315,6 +314,5 @@ def get_public_profile(viewer_id, target_id):
         "gender": profile[4],
         "sexual_preference": profile[5],
         "bio": profile[6],
-        "age": profile[7],
-        "birth_date": profile[8].isoformat() if profile[8] is not None else None,
+        "birth_date": profile[7].isoformat() if profile[7] is not None else None,
     }
