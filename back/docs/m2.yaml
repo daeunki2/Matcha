@@ -1450,6 +1450,7 @@ paths:
       summary: '[Not implemented · Draft] Report a fake account'
       description: |-
         Report a user as a fake account. No request body is required. Store only the reporter ID, target ID and creation time. Do not automatically block or change fame. Return 201 for a new report, 204 without storing duplicate or self-reports, and 404 for a missing target. Requires authentication and an allowed Origin.
+      x-implementation-status: not-implemented
       security:
       - accessCookie: []
       responses:
@@ -1502,20 +1503,6 @@ paths:
           type: integer
           format: int64
           minimum: 1
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                reason:
-                  type: string
-                  enum:
-                  - fake_account
-              required:
-              - reason
   /api/users/me/blocks:
     get:
       tags:
