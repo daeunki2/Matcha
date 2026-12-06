@@ -5,7 +5,7 @@ paths:
       - M2-A · Profiles and accounts
       summary: '[Partially implemented] Get my profile'
       description: |-
-        Return the current user's basic profile, or profile=null when no profile exists. Interests, photos and completion details are not included yet.
+        Return the current user's basic profile and location, or profile=null when no profile exists. Location is null when unset. Interests, photos and completion details are not included yet.
       x-implementation-status: partial
       security:
       - accessCookie: []
@@ -37,7 +37,10 @@ paths:
                         type: string
                         format: date
                         nullable: true
+                      location:
+                        $ref: '#/components/schemas/OwnLocation'
                     required:
+                    - location
                     - userId
                     - gender
                     - sexualPreference
@@ -59,6 +62,7 @@ paths:
                       sexualPreference: null
                       bio: null
                       birthDate: null
+                      location: null
         '401':
           description: A valid access cookie and database session are required.
           content:
@@ -93,6 +97,7 @@ paths:
                   sexualPreference: null
                   bio: Hello!
                   birthDate: null
+                  location: null
         '400':
           description: Invalid JSON, empty object, unknown fields, invalid field values, age below 18, or duplicate keys after JSON normalization.
           content:
@@ -939,36 +944,30 @@ paths:
     get:
       tags:
       - M2-C · Location
-      summary: '[Not implemented · Draft] Search cities or neighborhoods'
+      summary: '[Implemented] Search cities or neighborhoods'
       description: |-
-        Search city or neighborhood candidates by q. Return candidate IDs, labels and coordinates without saving location or granting consent. No matches return an empty list; provider failure returns 503. The location provider is not selected yet.
-      x-implementation-status: not-implemented
+        Search Photon for city or neighborhood candidates without saving location. The provider request uses a fixed limit of 10; duplicate labels are removed. No matches return an empty list.
+      x-implementation-status: implemented
       security:
       - accessCookie: []
       parameters:
       - name: q
         in: query
         required: true
-        description: City or neighborhood search text. Nonblank after trimming; maximum 100 characters.
+        description: City or neighborhood search text; 2–100 characters after trimming.
         schema:
           type: string
-          minLength: 1
+          minLength: 2
           maxLength: 100
         example: Paris
-      - name: limit
-        in: query
-        schema: {type: integer, minimum: 1, maximum: 50, default: 20}
       responses:
-        '503':
-          description: Location provider unavailable (proposed).
         '200':
-          description: Proposed location candidates; items is empty when no matches are found.
+          description: Location candidates.
           content:
             application/json:
               schema:
                 type: object
-                required:
-                - items
+                required: [items]
                 properties:
                   items:
                     type: array
@@ -976,121 +975,94 @@ paths:
                       $ref: '#/components/schemas/LocationSearchResult'
               example:
                 items:
-                - id: candidate-1
-                  label: Paris, France
+                - label: Paris, France
                   latitude: 48.8566
                   longitude: 2.3522
         '400':
-          description: Missing or invalid search query (draft).
+          description: Missing or invalid search query.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          description: Missing or invalid authentication (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  /api/users/me/location:
-    get:
-      tags:
-      - M2-C · Location
-      summary: '[Not implemented · Draft] Get my location'
-      description: |-
-        Return the current user's location and GPS consent, or location=null when unset. Requires authentication.
-      x-implementation-status: not-implemented
-      security:
-      - accessCookie: []
-      responses:
-        '200':
-          description: Proposed success response.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  location:
-                    $ref: '#/components/schemas/ProposedOwnLocation'
+                $ref: '#/components/schemas/Message'
               example:
-                location: null
-        '400':
-          description: Invalid input (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+                message: Search query must be between 2 and 100 characters.
         '401':
           description: A valid access cookie and database session are required.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-        '403':
-          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
-            Origin.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+        '503':
+          $ref: '#/components/responses/LocationServiceUnavailable'
         '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          description: Unhandled server error. A JSON error body is not guaranteed.
+  /api/users/me/location:
     put:
       tags:
       - M2-C · Location
-      summary: '[Not implemented · Draft] Save or update my location'
+      summary: '[Implemented] Save or update my location'
       description: |-
-        Save consented GPS coordinates or a manual city/neighborhood selected by locationId. Validate coordinates and resolve manual candidates on the server. Clearing location revokes consent and removes coordinates; matching remains unavailable until a location is provided. Requires authentication and an allowed Origin.
-      x-implementation-status: not-implemented
+        GPS requires consent=true and saves the label and coordinates of the first suitable place returned by Photon, not the original GPS coordinates. Manual input saves the supplied label and coordinates without provider verification. Clearing location is not supported. Read the saved location through GET /api/users/me/profile. Requires authentication and an allowed Origin.
+      x-implementation-status: implemented
       security:
       - accessCookie: []
       responses:
-        '503':
-          description: Location provider unavailable (proposed).
         '200':
-          description: Proposed success response.
+          description: Saved location, without a location wrapper.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  location:
-                    $ref: '#/components/schemas/ProposedOwnLocation'
+                $ref: '#/components/schemas/Location'
+              example:
+                source: manual
+                label: Paris, France
+                latitude: 48.8566
+                longitude: 2.3522
         '400':
-          description: Invalid input (draft).
+          description: Invalid JSON object, source, coordinates, GPS consent or manual label; duplicate keys after JSON normalization. Malformed JSON may return HTML.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+              example:
+                message: GPS consent is required.
+            text/html:
+              schema:
+                type: string
         '401':
           description: A valid access cookie and database session are required.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
         '403':
-          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
-            Origin.
+          description: Missing, null or disallowed Origin. Global Origin validation runs before authentication and input validation.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Forbidden origin.
+        '413':
+          description: Request body exceeds 6 MiB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Request body is too large.
+        '422':
+          description: No suitable city or neighborhood found for GPS coordinates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: No suitable location found.
+        '503':
+          $ref: '#/components/responses/LocationServiceUnavailable'
         '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          description: Unhandled database or server error. A JSON error body is not guaranteed.
       requestBody:
         required: true
         content:
@@ -1099,14 +1071,11 @@ paths:
               oneOf:
               - $ref: '#/components/schemas/GpsLocationRequest'
               - $ref: '#/components/schemas/ManualLocationRequest'
-              - $ref: '#/components/schemas/ClearLocationRequest'
             examples:
               gps:
-                value: {source: gps, gpsConsent: true, latitude: 48.8566, longitude: 2.3522}
+                value: {source: gps, consent: true, latitude: 48.8566, longitude: 2.3522}
               manual:
-                value: {source: manual, gpsConsent: false, locationId: candidate-1}
-              clear:
-                value: {source: null, gpsConsent: false}
+                value: {source: manual, label: 'Paris, France', latitude: 48.8566, longitude: 2.3522}
   /api/users/{id}/likes:
     post:
       tags:
@@ -1560,6 +1529,14 @@ components:
         minimum: 1
         maximum: 9223372036854775807
   responses:
+    LocationServiceUnavailable:
+      description: Location provider unavailable or returned an invalid response.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Message'
+          example:
+            message: Location service is temporarily unavailable.
     PhotoAuthenticationRequired:
       description: A valid access cookie and active database session are required.
       content:
@@ -1606,37 +1583,17 @@ components:
           minimum: 0
         hasMore:
           type: boolean
-    ProposedOwnLocation:
-      type: object
-      nullable: true
-      required: [source, gpsConsent, label, latitude, longitude]
-      properties:
-        source:
-          type: string
-          enum: [gps, manual]
-        gpsConsent:
-          type: boolean
-        label:
-          type: string
-        latitude:
-          type: number
-          minimum: -90
-          maximum: 90
-        longitude:
-          type: number
-          minimum: -180
-          maximum: 180
     GpsLocationRequest:
       type: object
-      additionalProperties: false
-      required: [source, gpsConsent, latitude, longitude]
+      required: [source, consent, latitude, longitude]
       properties:
         source:
           type: string
           enum: [gps]
-        gpsConsent:
+        consent:
           type: boolean
           enum: [true]
+          description: Required for this GPS update; not persisted or returned as a separate field.
         latitude:
           type: number
           minimum: -90
@@ -1647,30 +1604,42 @@ components:
           maximum: 180
     ManualLocationRequest:
       type: object
-      additionalProperties: false
-      required: [source, gpsConsent, locationId]
+      required: [source, label, latitude, longitude]
       properties:
         source:
           type: string
           enum: [manual]
-        gpsConsent:
-          type: boolean
-          enum: [false]
-        locationId:
+        label:
           type: string
           minLength: 1
-    ClearLocationRequest:
+          maxLength: 255
+          description: City or neighborhood label; trimmed before validation and storage.
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+    OwnLocation:
       type: object
-      additionalProperties: false
-      required: [source, gpsConsent]
+      nullable: true
+      required: [source, label, latitude, longitude]
       properties:
         source:
           type: string
-          nullable: true
-          enum: [null]
-        gpsConsent:
-          type: boolean
-          enum: [false]
+          enum: [gps, manual]
+        label:
+          type: string
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
     Error:
       type: object
       properties:
@@ -1746,7 +1715,10 @@ components:
           type: string
           format: date
           nullable: true
+        location:
+          $ref: '#/components/schemas/OwnLocation'
       required:
+      - location
       - userId
       - gender
       - sexualPreference
@@ -1789,7 +1761,7 @@ components:
       - createdAt
     LocationSearchResult:
       type: object
-      description: Proposed manual location candidate. Provider-specific identifiers and additional fields are undecided.
+      description: Photon location candidate with a display label and coordinates; no candidate ID.
       required:
       - label
       - latitude
@@ -1814,8 +1786,6 @@ components:
           enum:
           - gps
           - manual
-        gpsConsent:
-          type: boolean
         label:
           type: string
           description: Display name of the city or neighborhood.
@@ -1829,8 +1799,9 @@ components:
           maximum: 180
       required:
       - source
-      - gpsConsent
       - label
+      - latitude
+      - longitude
     Relationship:
       type: object
       properties:

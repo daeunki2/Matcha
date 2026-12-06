@@ -38,7 +38,11 @@ def get_my_profile(user_id):
                 gender,
                 sexual_preference,
                 bio,
-                birth_date
+                birth_date,
+                latitude,
+                longitude,
+                location_label,
+                location_source
             FROM user_profiles
             WHERE user_id = %s
             """,
@@ -58,6 +62,12 @@ def get_my_profile(user_id):
             if user_profile[4] is not None
             else None
         ),
+        "location": {
+            "latitude": user_profile[5],
+            "longitude": user_profile[6],
+            "label": user_profile[7],
+            "source": user_profile[8]
+        } if user_profile[8] is not None else None
     }
     
 

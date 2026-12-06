@@ -14,6 +14,7 @@ from app.auth.ft_router import ft_bp
 from app.users.router import users_bp
 from app.users.interest_router import interests_bp
 from app.users.photo_router import photos_bp
+from app.users.location_router import location_bp
 
 app = Flask(__name__)
 app.json = MatchaJSONProvider(app)
@@ -113,6 +114,7 @@ app.register_blueprint(ft_bp, url_prefix="/api/auth")
 app.register_blueprint(users_bp, url_prefix="/api")
 app.register_blueprint(interests_bp, url_prefix="/api")
 app.register_blueprint(photos_bp, url_prefix="/api")
+app.register_blueprint(location_bp, url_prefix="/api")
 
 @app.get("/health")
 def health():

@@ -69,14 +69,40 @@ CREATE TABLE oauth_pending_signups (
 CREATE TABLE user_profiles (
     user_id BIGINT PRIMARY KEY
         REFERENCES users(id) ON DELETE CASCADE,
-
+    /*personal information*/
     gender VARCHAR(50),
     sexual_preference VARCHAR(50),
     bio TEXT,
     birth_date DATE,
-
+    /*for backend*/
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    /*for location*/
+    latitude DOUBLE PRECISION
+        CHECK (latitude BETWEEN -90 AND 90),
+
+    longitude DOUBLE PRECISION
+        CHECK (longitude BETWEEN -180 AND 180),
+
+    CONSTRAINT valid_location CHECK (
+        (
+            latitude IS NULL
+            AND longitude IS NULL
+            AND location_label IS NULL
+            AND location_source IS NULL
+        )
+        OR
+        (
+            latitude IS NOT NULL
+            AND longitude IS NOT NULL
+            AND location_label IS NOT NULL
+            AND location_source IS NOT NULL
+        )
+    )
+    location_label TEXT,
+    location_source TEXT CHECK (
+        location_source IN ('gps', 'manual')
+    ),
 );
 
 
