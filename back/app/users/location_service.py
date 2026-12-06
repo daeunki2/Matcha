@@ -40,6 +40,7 @@ def search_locations(query):
         locations = [
             format_location(feature)
             for feature in data["features"]
+            if is_valid_location(feature)
         ]
 
         unique_locations = {}
@@ -54,7 +55,6 @@ def search_locations(query):
 
     except (requests.RequestException, KeyError, TypeError,
             ValueError, IndexError) as e:
-        print(type(e).__name__, str(e), flush=True)
 
         raise LocationServiceError(
             "Location service is temporarily unavailable."

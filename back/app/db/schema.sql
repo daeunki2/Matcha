@@ -83,6 +83,11 @@ CREATE TABLE user_profiles (
 
     longitude DOUBLE PRECISION
         CHECK (longitude BETWEEN -180 AND 180),
+    
+    location_label TEXT,
+    
+    location_source TEXT
+        CHECK (location_source IN ('gps', 'manual')),
 
     CONSTRAINT valid_location CHECK (
         (
@@ -99,10 +104,6 @@ CREATE TABLE user_profiles (
             AND location_source IS NOT NULL
         )
     )
-    location_label TEXT,
-    location_source TEXT CHECK (
-        location_source IN ('gps', 'manual')
-    ),
 );
 
 
