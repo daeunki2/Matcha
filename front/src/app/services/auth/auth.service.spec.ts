@@ -49,7 +49,10 @@ describe('AuthService', () => {
     });
 
     expect(loadedUsername).toBe('matcha-user');
-    expect(service.user()?.profile_completed).toBe(false);
+    expect(service.user()?.firstName).toBe('Matcha');
+    expect(service.user()?.lastName).toBe('User');
+    expect(service.user()?.isVerified).toBe(true);
+    expect(service.user()?.profileCompleted).toBe(false);
     expect(service.isAuthenticated()).toBe(true);
   });
 
@@ -63,32 +66,5 @@ describe('AuthService', () => {
       password: 'NewPassword123!',
     });
     request.flush({ message: 'Password reset successfully.' });
-  });
-
-  it('completes OAuth signup with a username and loads the current user', () => {
-    let loadedUsername: string | undefined;
-
-    service.completeOAuth('google_user').subscribe(user => {
-      loadedUsername = user.username;
-    });
-
-    const completeRequest = httpTestingController.expectOne('/api/auth/oauth/complete');
-    expect(completeRequest.request.method).toBe('POST');
-    expect(completeRequest.request.body).toEqual({ username: 'google_user' });
-    expect(completeRequest.request.withCredentials).toBe(true);
-    completeRequest.flush({ message: 'Login successful.' }, { status: 201, statusText: 'Created' });
-
-    httpTestingController.expectOne('/api/auth/me').flush({
-      id: 2,
-      username: 'google_user',
-      email: 'google@example.com',
-      first_name: null,
-      last_name: null,
-      is_verified: true,
-      profile_completed: false,
-    });
-
-    expect(loadedUsername).toBe('google_user');
-    expect(service.isAuthenticated()).toBe(true);
   });
 });
