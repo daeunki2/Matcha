@@ -4,6 +4,7 @@ from flask import Flask, jsonify, request
 from flasgger import Swagger
 from pathlib import Path
 from flask import send_from_directory, render_template_string
+from app.json_provider import MatchaJSONProvider, convert_keys, to_snake_case
 from app.auth.router import auth_bp
 import os
 from app.auth.google_oauth import oauth
@@ -11,9 +12,17 @@ from app.auth.google_router import google_bp
 from app.auth.oauth_router import oauth_bp
 from app.auth.ft_router import ft_bp
 from app.users.router import users_bp
-
+from app.users.interest_router import interests_bp
+from app.users.photo_router import photos_bp
+from app.users.location_router import location_bp
 
 app = Flask(__name__)
+app.json = MatchaJSONProvider(app)
+app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024
+
+@app.errorhandler(413)
+def handle_payload_too_large(error):
+    return jsonify({"message": "Request body is too large."}), 413
 
 ALLOWED_ORIGINS = {
     origin.strip()
@@ -37,6 +46,31 @@ def validate_origin():
 
     if origin not in ALLOWED_ORIGINS:
         return jsonify({"message": "Forbidden origin."}), 403
+
+    return None
+
+
+@app.before_request
+def normalize_json_request():
+    if not request.path.startswith("/api/"):
+        return None
+
+    if not request.is_json:
+        return None
+
+    data = request.get_json()
+
+    try:
+        normalized = convert_keys(data, to_snake_case)
+    except ValueError as exc:
+        return jsonify({"message": str(exc)}), 400
+
+    if isinstance(data, dict):
+        data.clear()
+        data.update(normalized)
+
+    elif isinstance(data, list):
+        data[:] = normalized
 
     return None
 
@@ -78,6 +112,9 @@ app.register_blueprint(google_bp, url_prefix="/api/auth")
 app.register_blueprint(oauth_bp, url_prefix="/api/auth")
 app.register_blueprint(ft_bp, url_prefix="/api/auth")
 app.register_blueprint(users_bp, url_prefix="/api")
+app.register_blueprint(interests_bp, url_prefix="/api")
+app.register_blueprint(photos_bp, url_prefix="/api")
+app.register_blueprint(location_bp, url_prefix="/api")
 
 @app.get("/health")
 def health():

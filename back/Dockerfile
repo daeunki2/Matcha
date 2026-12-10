@@ -1,4 +1,4 @@
-FROM python:3.13.3-slim
+FROM docker.io/library/python:3.13.3-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements.txt .

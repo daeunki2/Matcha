@@ -1,0 +1,2009 @@
+paths:
+  /api/users/me/profile:
+    get:
+      tags:
+      - M2-A · Profiles and accounts
+      summary: '[Partially implemented] Get my profile'
+      description: |-
+        Return the current user's basic profile and location, or profile=null when no profile exists. Location is null when unset. Interests, photos and completion details are not included yet.
+      x-implementation-status: partial
+      security:
+      - accessCookie: []
+      responses:
+        '200':
+          description: Current response containing basic profile fields.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  profile:
+                    nullable: true
+                    type: object
+                    properties:
+                      userId:
+                        type: integer
+                        format: int64
+                      gender:
+                        type: string
+                        nullable: true
+                      sexualPreference:
+                        type: string
+                        nullable: true
+                      bio:
+                        type: string
+                        nullable: true
+                      birthDate:
+                        type: string
+                        format: date
+                        nullable: true
+                      location:
+                        $ref: '#/components/schemas/OwnLocation'
+                    required:
+                    - location
+                    - userId
+                    - gender
+                    - sexualPreference
+                    - bio
+                    - birthDate
+                required:
+                - profile
+              examples:
+                missing:
+                  summary: No profile row
+                  value:
+                    profile: null
+                existing:
+                  summary: Current basic-field response
+                  value:
+                    profile:
+                      userId: 1
+                      gender: null
+                      sexualPreference: null
+                      bio: null
+                      birthDate: null
+                      location: null
+        '401':
+          description: A valid access cookie and database session are required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+    patch:
+      tags:
+      - M2-A · Profiles and accounts
+      summary: '[Implemented] Create or update my profile'
+      description: |-
+        Partially update gender, sexualPreference, bio and birthDate. Omitted fields remain unchanged; null clears a field. Bio is limited to 250 trimmed characters and birthDate must indicate age 18 or older. Requires authentication and an allowed Origin.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      responses:
+        '200':
+          description: Profile created or updated. Only profile is returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - profile
+                properties:
+                  profile:
+                    $ref: '#/components/schemas/CurrentProfile'
+              example:
+                profile:
+                  userId: 1
+                  gender: null
+                  sexualPreference: null
+                  bio: Hello!
+                  birthDate: null
+                  location: null
+        '400':
+          description: Invalid JSON, empty object, unknown fields, invalid field values, age below 18, or duplicate keys after JSON normalization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                duplicateJsonKey:
+                  value:
+                    message: Duplicate JSON key after conversion.
+                invalidObject:
+                  value:
+                    message: Non-empty JSON object required.
+                unknownFields:
+                  value:
+                    message: Unknown profile fields.
+                gender:
+                  value:
+                    message: Invalid gender.
+                sexualPreference:
+                  value:
+                    message: Invalid sexual_preference.
+                bioType:
+                  value:
+                    message: Bio must be a string.
+                bioLength:
+                  value:
+                    message: Bio must be 250 characters or fewer.
+                birthDate:
+                  value:
+                    message: Invalid birth date.
+                age:
+                  value:
+                    message: You must be at least 18 years old.
+        '401':
+          description: Missing or invalid access token, or no active matching user session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                authentication:
+                  value:
+                    message: Authentication required.
+        '403':
+          description: Missing, null or disallowed Origin. Global Origin validation runs before authentication and
+            input validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                origin:
+                  value:
+                    message: Forbidden origin.
+        '500':
+          description: Unhandled database or server error. A JSON error body is not guaranteed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileFields'
+            examples:
+              partialUpdate:
+                summary: Update only the biography
+                value:
+                  bio: Hello!
+              clearField:
+                summary: Clear the birth date
+                value:
+                  birthDate: null
+              profileFields:
+                summary: Save all basic fields
+                value:
+                  gender: woman
+                  sexualPreference: bisexual
+                  bio: I enjoy hiking.
+                  birthDate: '1995-06-15'
+  /api/users/{id}/profile:
+    get:
+      tags:
+      - M2-A · Profiles and accounts
+      summary: '[Partially implemented] Get a user''s public profile'
+      description: |-
+        Return basic public profile fields, including birthDate. The frontend calculates the displayed age. The target must have a verified email and a profile row; otherwise return 404. Self-viewing is allowed. Visit tracking, blocking checks, photos, interests, fame and presence are not implemented yet.
+      x-implementation-status: partial
+      security:
+      - accessCookie: []
+      responses:
+        '200':
+          description: Current basic public profile response.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - profile
+                properties:
+                  profile:
+                    $ref: '#/components/schemas/PublicProfile'
+              example:
+                profile:
+                  userId: 2
+                  username: alex
+                  firstName: Alex
+                  lastName: Martin
+                  gender: null
+                  sexualPreference: null
+                  bio: Hello!
+                  birthDate: null
+        '401':
+          description: A valid access cookie and database session are required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Authentication required.
+        '500':
+          description: Unhandled database or server error. A JSON error body is not guaranteed.
+        '404':
+          description: Target user does not exist, has an unverified email or has no profile row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Profile not found.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Target user ID; the authenticated user's own ID is allowed. The route accepts non-negative
+          integers, including 0 (which normally has no matching user). Values that do not match the integer route
+          return Flask's routing 404, without a guaranteed JSON body.
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+  /api/users/me:
+    patch:
+      tags:
+      - M2-A · Profiles and accounts
+      summary: '[Implemented] Update account details'
+      description: |-
+        Update firstName and/or lastName. Username and email cannot be changed here. Names accept Latin/accented characters, apostrophes and hyphens. Requires authentication and an allowed Origin.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      responses:
+        '401':
+          description: 'Authentication required: invalid access cookie or inactive session.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                authentication:
+                  value:
+                    message: Authentication required.
+        '403':
+          description: Missing, null or disallowed Origin. Checked before authentication.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                origin:
+                  value:
+                    message: Forbidden origin.
+        '500':
+          description: Unhandled server error. A JSON response is not guaranteed.
+        '200':
+          description: Account details updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - user
+                properties:
+                  user:
+                    $ref: '#/components/schemas/Account'
+              example:
+                user:
+                  id: 1
+                  username: alice
+                  firstName: Alice
+                  lastName: Martin
+        '400':
+          description: Empty or invalid JSON, unknown fields or invalid names.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                object:
+                  value:
+                    message: Non-empty JSON object required.
+                fields:
+                  value:
+                    message: Unknown account fields.
+                firstName:
+                  value:
+                    message: Invalid first_name.
+                lastName:
+                  value:
+                    message: Invalid last_name.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountPatch'
+            example:
+              firstName: Alice
+              lastName: Martin
+  /api/users/me/email-change:
+    post:
+      tags:
+      - M2-A · Profiles and accounts
+      summary: '[Implemented] Request email change verification'
+      description: |-
+        Request a local account's email change using newEmail and currentPassword. Send a single-use verification link valid for one hour; keep the current email until verification. A new request invalidates earlier active change tokens. OAuth accounts cannot change email. Requires authentication and an allowed Origin.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      responses:
+        '401':
+          description: 'Authentication required: invalid access cookie or inactive session.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                authentication:
+                  value:
+                    message: Authentication required.
+        '403':
+          description: Disallowed Origin, non-local account or incorrect current password.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                origin:
+                  value:
+                    message: Forbidden origin.
+                provider:
+                  value:
+                    message: Email change is not allowed.
+                password:
+                  value:
+                    message: Incorrect current password.
+        '500':
+          description: Internal failure. Unhandled exceptions may return a non-JSON response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                internal:
+                  value:
+                    message: Internal server error.
+        '202':
+          description: Verification email sent; current email unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                accepted:
+                  value:
+                    message: Please verify your new email address.
+        '400':
+          description: Invalid JSON, missing/extra fields, invalid email/password input or unchanged email.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                object:
+                  value:
+                    message: Non-empty JSON object required.
+                fields:
+                  value:
+                    message: New email and current password are required.
+                password:
+                  value:
+                    message: Invalid password.
+                email:
+                  value:
+                    message: Invalid email address.
+                sameEmail:
+                  value:
+                    message: New email must be different.
+        '409':
+          description: The new email belongs to another user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                conflict:
+                  value:
+                    message: Email is already in use.
+        '503':
+          description: Email delivery failed after the new token was saved and previous active email-change tokens
+            were expired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                delivery:
+                  value:
+                    message: Email delivery failed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - newEmail
+              - currentPassword
+              additionalProperties: false
+              properties:
+                newEmail:
+                  type: string
+                  maxLength: 255
+                  pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+                  description: No trimming or case normalization. Must differ from the current address and not belong
+                    to another user.
+                currentPassword:
+                  type: string
+                  format: password
+                  minLength: 1
+            example:
+              newEmail: alice.new@example.com
+              currentPassword: CurrentPassword123!
+  /api/users/me/email-change/verify:
+    post:
+      tags:
+      - M2-A · Profiles and accounts
+      summary: '[Implemented] Verify an email change'
+      description: |-
+        Verify the email-change token and update the local account's email. Invalidate active password-reset tokens and revoke other sessions while retaining the current session. OAuth accounts cannot change email. Requires authentication and an allowed Origin.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      responses:
+        '401':
+          description: 'Authentication required: invalid access cookie or inactive session.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                authentication:
+                  value:
+                    message: Authentication required.
+        '403':
+          description: Disallowed Origin or non-local account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                origin:
+                  value:
+                    message: Forbidden origin.
+                provider:
+                  value:
+                    message: Email change is not allowed.
+        '500':
+          description: Internal failure or another database uniqueness conflict. Unhandled exceptions may return
+            a non-JSON response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                internal:
+                  value:
+                    message: Internal server error.
+        '200':
+          description: Email updated; current session retained.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                success:
+                  value:
+                    message: Email updated successfully.
+        '400':
+          description: Invalid JSON, missing/extra fields, invalid token input or expired/used/unknown token (including
+            a token for another user).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                object:
+                  value:
+                    message: Non-empty JSON object required.
+                fields:
+                  value:
+                    message: Token is required.
+                token:
+                  value:
+                    message: Invalid token.
+                expired:
+                  value:
+                    message: Invalid or expired token.
+        '409':
+          description: The new email is already in use at verification time.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                conflict:
+                  value:
+                    message: Email is already in use.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - token
+              additionalProperties: false
+              properties:
+                token:
+                  type: string
+                  minLength: 1
+                  pattern: \S
+                  description: Token from the email link. Must contain a non-whitespace character; the value is
+                    looked up without trimming.
+            example:
+              token: token-from-email-link
+  /api/interests:
+    get:
+      tags:
+      - M2-B · Interests and photos
+      summary: '[Implemented] Search interest tags'
+      description: |-
+        Search the 200 seeded interest tags using case-insensitive substring matching. Trim and lowercase q; treat wildcard characters literally. Return results ordered by name then ID, with limit/offset pagination. Requires authentication.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      parameters:
+      - name: q
+        in: query
+        description: Optional search text. The 50-character limit applies after trimming and lowercasing.
+        schema:
+          type: string
+          default: ''
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
+      responses:
+        '200':
+          description: Matching interest tags and offset pagination metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterestList'
+              example:
+                interests:
+                - id: 1
+                  name: hiking
+                pagination:
+                  limit: 20
+                  offset: 0
+                  total: 1
+                  hasMore: false
+        '400':
+          description: Search text exceeds 50 characters after normalization, or limit/offset are invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                queryTooLong:
+                  value:
+                    message: Search query is too long.
+                invalidInteger:
+                  value:
+                    message: Limit and offset must be integers.
+                invalidLimit:
+                  value:
+                    message: Limit must be between 1 and 50.
+                invalidOffset:
+                  value:
+                    message: Offset must be between 0 and 2147483647.
+        '401':
+          description: Missing or invalid access token, or no active matching user session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Authentication required.
+        '500':
+          description: Unhandled database or server error. A JSON error body is not guaranteed.
+  /api/users/me/interests:
+    put:
+      tags:
+      - M2-B · Interests and photos
+      summary: '[Implemented] Replace my interests (minimum 3)'
+      description: |-
+        Replace the complete selection with 3 to 200 distinct, existing interest IDs. Empty selections are rejected. Requires authentication and an allowed Origin.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - interestIds
+              properties:
+                interestIds:
+                  type: array
+                  description: Complete selection of at least 3 and at most 200 distinct existing interest IDs.
+                  minItems: 3
+                  maxItems: 200
+                  uniqueItems: true
+                  items:
+                    type: integer
+                    format: int64
+                    minimum: 1
+                    maximum: 9223372036854775807
+            example:
+              interestIds: [1, 2, 3]
+      responses:
+        '200':
+          description: All previous interests replaced with the requested selection.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - interests
+                properties:
+                  interests:
+                    type: array
+                    minItems: 3
+                    maxItems: 200
+                    items:
+                      $ref: '#/components/schemas/Interest'
+        '400':
+          description: Invalid JSON object, invalid interestIds, or user no longer found during replacement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                invalidBody:
+                  value:
+                    message: Invalid request body.
+                missingOrInvalidList:
+                  value:
+                    message: Interest IDs must be a list.
+                selectionCount:
+                  value:
+                    message: You must select between 3 and 200 interests.
+                invalidType:
+                  value:
+                    message: Interest IDs must be integers.
+                invalidRange:
+                  value:
+                    message: Invalid interest ID.
+                duplicates:
+                  value:
+                    message: Duplicate interest IDs are not allowed.
+                unknownIds:
+                  value:
+                    message: One or more interest IDs are invalid.
+                missingUser:
+                  value:
+                    message: User not found.
+        '401':
+          description: Missing or invalid access token, or no active matching user session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Authentication required.
+        '403':
+          description: Missing, null or disallowed Origin. Global Origin validation runs before authentication and input validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Forbidden origin.
+        '500':
+          description: Unhandled database or server error. A JSON error body is not guaranteed.
+  /api/users/me/photos:
+    post:
+      tags:
+      - M2-B · Interests and photos
+      summary: '[Implemented] Upload a photo'
+      description: |-
+        Upload one JPEG, PNG or WebP in multipart field photo. Maximum five photos per user; the first becomes primary. File limit: 5 MiB; full request: 6 MiB; dimensions: 4096 pixels per side. Reject animated images. Apply EXIF orientation, remove metadata and store JPEG resized to at most 1080 pixels on its longest side. Requires authentication and an allowed Origin.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - photo
+              properties:
+                photo:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: Photo created. The response includes its metadata and authenticated image URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Photo'
+        '400':
+          description: Missing or empty file, invalid or corrupt image, excessive image dimensions, animated image, or user no longer found during upload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/PhotoAuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/PhotoForbiddenOrigin'
+        '409':
+          description: The user already has five photos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Maximum number of photos reached.
+        '413':
+          description: The file exceeds 5 MiB or the request body exceeds 6 MiB. Flask may also reject multipart parser limits with 413.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                fileTooLarge:
+                  value:
+                    message: Photo file is too large.
+                requestTooLarge:
+                  value:
+                    message: Request body is too large.
+        '415':
+          description: The detected image format is supported by the decoder but is outside the allowed formats.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Unsupported image format.
+        '500':
+          $ref: '#/components/responses/PhotoServerError'
+  /api/users/me/photos/{id}/primary:
+    patch:
+      tags:
+      - M2-B · Interests and photos
+      summary: '[Implemented] Set the primary photo'
+      description: |-
+        Set a photo owned by the current user as primary and clear the previous selection. No request body. Requires authentication and an allowed Origin.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      parameters:
+      - $ref: '#/components/parameters/PhotoId'
+      responses:
+        '200':
+          description: Metadata for the selected photo with isPrimary set to true.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Photo'
+        '400':
+          description: Photo ID is out of range, or the user was no longer found during the update.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/PhotoAuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/PhotoForbiddenOrigin'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '500':
+          $ref: '#/components/responses/PhotoServerError'
+  /api/users/me/photos/{id}:
+    delete:
+      tags:
+      - M2-B · Interests and photos
+      summary: '[Implemented] Delete a photo'
+      description: |-
+        Delete an owned photo. If it was primary, select the oldest remaining photo by created_at then ID. File cleanup failures are logged without changing the successful 204 response. Requires authentication and an allowed Origin.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      parameters:
+      - $ref: '#/components/parameters/PhotoId'
+      responses:
+        '204':
+          description: Photo metadata deleted. No response body.
+        '400':
+          description: Photo ID is out of range, or the user was no longer found during deletion.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/PhotoAuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/PhotoForbiddenOrigin'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '500':
+          $ref: '#/components/responses/PhotoServerError'
+    put:
+      tags:
+      - M2-B · Interests and photos
+      summary: '[Not implemented · Draft] Replace an edited photo'
+      description: |-
+        Replace an owned photo with the edited image in multipart field photo. Keep its ID, primary status and creation time. Reuse upload validation and processing; replacing a photo does not increase the photo count. Preserve the original on failure. Requires authentication and an allowed Origin.
+      x-implementation-status: not-implemented
+      security:
+      - accessCookie: []
+      parameters:
+      - $ref: '#/components/parameters/PhotoId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Proposed updated metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Photo'
+        '400':
+          description: Invalid image (proposed).
+        '401':
+          $ref: '#/components/responses/PhotoAuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/PhotoForbiddenOrigin'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '413':
+          description: File or request exceeds the existing size limits.
+        '415':
+          description: Unsupported image format.
+        '500':
+          $ref: '#/components/responses/PhotoServerError'
+
+  /api/photos/{id}:
+    get:
+      tags:
+      - M2-B · Interests and photos
+      summary: '[Implemented] Retrieve my photo image'
+      description: |-
+        Return an owned photo as JPEG with Cache-Control: private, no-store. Supports conditional and byte-range requests. Other users' photos are not accessible yet. Requires authentication.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      parameters:
+      - $ref: '#/components/parameters/PhotoId'
+      responses:
+        '200':
+          description: JPEG image.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              example: 'private, no-store'
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '206':
+          description: Requested byte range of the JPEG image.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '304':
+          description: Image has not changed according to the conditional request. No response body.
+        '400':
+          description: Photo ID is out of range, or the stored image key is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/PhotoAuthenticationRequired'
+        '404':
+          $ref: '#/components/responses/PhotoNotFound'
+        '416':
+          description: The requested byte range cannot be served.
+        '500':
+          $ref: '#/components/responses/PhotoServerError'
+  /api/locations/search:
+    get:
+      tags:
+      - M2-C · Location
+      summary: '[Implemented] Search cities or neighborhoods'
+      description: |-
+        Search Photon for city or neighborhood candidates without saving location. The provider request uses a fixed limit of 10; duplicate labels are removed. No matches return an empty list.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      parameters:
+      - name: q
+        in: query
+        required: true
+        description: City or neighborhood search text; 2–100 characters after trimming.
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 100
+        example: Paris
+      responses:
+        '200':
+          description: Location candidates.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LocationSearchResult'
+              example:
+                items:
+                - label: Paris, France
+                  latitude: 48.8566
+                  longitude: 2.3522
+        '400':
+          description: Missing or invalid search query.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Search query must be between 2 and 100 characters.
+        '401':
+          description: A valid access cookie and database session are required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '503':
+          $ref: '#/components/responses/LocationServiceUnavailable'
+        '500':
+          description: Unhandled server error. A JSON error body is not guaranteed.
+  /api/users/me/location:
+    put:
+      tags:
+      - M2-C · Location
+      summary: '[Implemented] Save or update my location'
+      description: |-
+        GPS requires consent=true and saves the label and coordinates of the first suitable place returned by Photon, not the original GPS coordinates. Manual input saves the supplied label and coordinates without provider verification. Clearing location is not supported. Read the saved location through GET /api/users/me/profile. Requires authentication and an allowed Origin.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      responses:
+        '200':
+          description: Saved location, without a location wrapper.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Location'
+              example:
+                source: manual
+                label: Paris, France
+                latitude: 48.8566
+                longitude: 2.3522
+        '400':
+          description: Invalid JSON object, source, coordinates, GPS consent or manual label; duplicate keys after JSON normalization. Malformed JSON may return HTML.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: GPS consent is required.
+            text/html:
+              schema:
+                type: string
+        '401':
+          description: A valid access cookie and database session are required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '403':
+          description: Missing, null or disallowed Origin. Global Origin validation runs before authentication and input validation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Forbidden origin.
+        '413':
+          description: Request body exceeds 6 MiB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Request body is too large.
+        '422':
+          description: No suitable city or neighborhood found for GPS coordinates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: No suitable location found.
+        '503':
+          $ref: '#/components/responses/LocationServiceUnavailable'
+        '500':
+          description: Unhandled database or server error. A JSON error body is not guaranteed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - $ref: '#/components/schemas/GpsLocationRequest'
+              - $ref: '#/components/schemas/ManualLocationRequest'
+            examples:
+              gps:
+                value: {source: gps, consent: true, latitude: 48.8566, longitude: 2.3522}
+              manual:
+                value: {source: manual, label: 'Paris, France', latitude: 48.8566, longitude: 2.3522}
+  /api/users/{id}/likes:
+    post:
+      tags:
+      - M2-D · User interactions
+      summary: '[Not implemented · Draft] Like a user'
+      description: |-
+        Like an eligible user's profile photo. Require the caller's primary photo and no block in either direction. A new like returns 201; a repeated like returns 200 without another event. Mutual likes create a connection. Reject self-likes with 400, missing caller photo with 403 and hidden/missing targets with 404. Requires authentication and an allowed Origin.
+      x-implementation-status: not-implemented
+      security:
+      - accessCookie: []
+      responses:
+        '201':
+          description: Proposed new like.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Relationship'
+        '200':
+          description: Proposed success response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Relationship'
+        '400':
+          description: Invalid input (draft).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: A valid access cookie and database session are required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
+            Origin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error (shared JSON error handling planned).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Target not found or hidden (draft).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Target user ID. Whether self-interactions are allowed depends on the policies described for
+          each operation.
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    delete:
+      tags:
+      - M2-D · User interactions
+      summary: '[Not implemented · Draft] Unlike or disconnect'
+      description: |-
+        Remove the caller's outgoing like and disable the connection and chat. Preserve message history and suppress subsequent notifications from the target to the caller. Record one disconnection notification for a previously connected partner, subject to blocking. Re-liking clears only the caller's suppression. Return 204 when already absent. Requires authentication and an allowed Origin.
+      x-implementation-status: not-implemented
+      security:
+      - accessCookie: []
+      responses:
+        '204':
+          description: Proposed action applied or already in the requested state. No body.
+        '400':
+          description: Invalid input (draft).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: A valid access cookie and database session are required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
+            Origin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error (shared JSON error handling planned).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Target not found (draft).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Target user ID. Whether self-interactions are allowed depends on the policies described for
+          each operation.
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+  /api/users/me/likes/received:
+    get:
+      tags:
+      - M2-D · User interactions
+      summary: '[Not implemented · Draft] List received likes'
+      description: |-
+        List active incoming likes, excluding blocking relationships. Order by likedAt descending, then user ID. Use limit/offset pagination. Requires authentication.
+      x-implementation-status: not-implemented
+      security:
+      - accessCookie: []
+      responses:
+        '200':
+          description: Proposed success response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceivedLikeList'
+        '400':
+          description: Invalid input (draft).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: A valid access cookie and database session are required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
+            Origin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error (shared JSON error handling planned).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: limit
+        in: query
+        description: Proposed page size.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      - name: offset
+        in: query
+        description: Number of entries to skip in the sorted results.
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
+  /api/users/me/visitors:
+    get:
+      tags:
+      - M2-D · User interactions
+      summary: '[Not implemented · Draft] List profile visitors'
+      description: |-
+        List one entry per visitor with the latest visitedAt; do not count visits. Exclude self-visits and blocking relationships. Order by visitedAt descending, then user ID. Only explicit profile views generate visit events; exclude image loads, prefetch and duplicate retries. Requires authentication.
+      x-implementation-status: not-implemented
+      security:
+      - accessCookie: []
+      responses:
+        '200':
+          description: Proposed success response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitorList'
+        '400':
+          description: Invalid input (draft).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: A valid access cookie and database session are required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
+            Origin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error (shared JSON error handling planned).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: limit
+        in: query
+        description: Proposed page size.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      - name: offset
+        in: query
+        description: Number of entries to skip in the sorted results.
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
+  /api/users/{id}/blocks:
+    post:
+      tags:
+      - M2-E · Blocking reports and fame
+      summary: '[Not implemented · Draft] Block a user'
+      description: |-
+        Block a user without deleting likes or message history. A block in either direction prevents profile/photo access, connection, chat and notifications, and hides the user from discovery. Reject self-blocks with 400 and missing targets with 404. Repeated requests return 204. Requires authentication and an allowed Origin.
+      x-implementation-status: not-implemented
+      security:
+      - accessCookie: []
+      responses:
+        '204':
+          description: Proposed action applied or already in the requested state. No body.
+        '400':
+          description: Invalid input (draft).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: A valid access cookie and database session are required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
+            Origin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error (shared JSON error handling planned).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Target not found (draft).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Target user ID. Whether self-interactions are allowed depends on the policies described for
+          each operation.
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    delete:
+      tags:
+      - M2-E · Blocking reports and fame
+      summary: '[Not implemented · Draft] Unblock a user'
+      description: |-
+        Remove only the caller's block. A connection becomes available again only if mutual likes remain and neither side blocks the other. Do not recreate withdrawn likes or clear unlike-based notification restrictions. Repeated requests return 204. Requires authentication and an allowed Origin.
+      x-implementation-status: not-implemented
+      security:
+      - accessCookie: []
+      responses:
+        '204':
+          description: Proposed success response.
+        '400':
+          description: Invalid input (draft).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: A valid access cookie and database session are required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
+            Origin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error (shared JSON error handling planned).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Target user ID. Whether self-interactions are allowed depends on the policies described for
+          each operation.
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+  /api/users/{id}/reports:
+    post:
+      tags:
+      - M2-E · Blocking reports and fame
+      summary: '[Not implemented · Draft] Report a fake account'
+      description: |-
+        Report a user as a fake account. No request body is required. Store only the reporter ID, target ID and creation time. Do not automatically block or change fame. Return 201 for a new report, 204 without storing duplicate or self-reports, and 404 for a missing target. Requires authentication and an allowed Origin.
+      x-implementation-status: not-implemented
+      security:
+      - accessCookie: []
+      responses:
+        '204':
+          description: Proposed duplicate or self report ignored. No body.
+        '201':
+          description: Proposed success response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          description: Invalid input (draft).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: A valid access cookie and database session are required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
+            Origin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error (shared JSON error handling planned).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Target not found (draft).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Target user ID. Whether self-interactions are allowed depends on the policies described for
+          each operation.
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+  /api/users/me/blocks:
+    get:
+      tags:
+      - M2-E · Blocking reports and fame
+      summary: '[Not implemented · Draft] List my blocks'
+      description: |-
+        List blocked users with userId, username and blockedAt for unblocking. Do not include photos, location or presence. Order by blockedAt descending, then user ID. Use limit/offset pagination. Requires authentication.
+      x-implementation-status: not-implemented
+      security:
+      - accessCookie: []
+      parameters:
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      - name: offset
+        in: query
+        schema: {type: integer, minimum: 0, maximum: 2147483647, default: 0}
+      responses:
+        '200':
+          description: Proposed blocked-user page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, pagination]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [userId, username, blockedAt]
+                      properties:
+                        userId: {type: integer, format: int64}
+                        username: {type: string}
+                        blockedAt: {type: string, format: date-time}
+                  pagination:
+                    $ref: '#/components/schemas/ProposedPagination'
+              example:
+                items: []
+                pagination: {limit: 20, offset: 0, total: 0, hasMore: false}
+        '400':
+          description: Invalid pagination.
+        '401':
+          description: Authentication required.
+components:
+  parameters:
+    PhotoId:
+      name: id
+      in: path
+      required: true
+      description: Positive ID of a photo owned by the authenticated user. Values that fail Flask's integer route matching, such as negative values, return a routing 404.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+        maximum: 9223372036854775807
+  responses:
+    LocationServiceUnavailable:
+      description: Location provider unavailable or returned an invalid response.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Message'
+          example:
+            message: Location service is temporarily unavailable.
+    PhotoAuthenticationRequired:
+      description: A valid access cookie and active database session are required.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Message'
+          example:
+            message: Authentication required.
+    PhotoForbiddenOrigin:
+      description: Missing, null or disallowed Origin. This check runs before authentication and input validation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Message'
+          example:
+            message: Forbidden origin.
+    PhotoNotFound:
+      description: No matching photo owned by the current user, or the image file is missing when retrieved. Flask routing errors can return HTML.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Message'
+          example:
+            message: Photo not found.
+        text/html:
+          schema:
+            type: string
+    PhotoServerError:
+      description: Unhandled database, storage or server error. A JSON error body is not guaranteed.
+  schemas:
+    ProposedPagination:
+      type: object
+      required: [limit, offset, total, hasMore]
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+        offset:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 0
+        hasMore:
+          type: boolean
+    GpsLocationRequest:
+      type: object
+      required: [source, consent, latitude, longitude]
+      properties:
+        source:
+          type: string
+          enum: [gps]
+        consent:
+          type: boolean
+          enum: [true]
+          description: Required for this GPS update; not persisted or returned as a separate field.
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+    ManualLocationRequest:
+      type: object
+      required: [source, label, latitude, longitude]
+      properties:
+        source:
+          type: string
+          enum: [manual]
+        label:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: City or neighborhood label; trimmed before validation and storage.
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+    OwnLocation:
+      type: object
+      nullable: true
+      required: [source, label, latitude, longitude]
+      properties:
+        source:
+          type: string
+          enum: [gps, manual]
+        label:
+          type: string
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          description: Proposed machine-readable error code. The code list will be finalized during implementation.
+      required:
+      - message
+    Message:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+      - message
+    ProfileFields:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      description: At least one supported field is required. Omitted fields remain unchanged on update; null clears
+        a field.
+      properties:
+        gender:
+          type: string
+          nullable: true
+          enum:
+          - man
+          - woman
+          - other
+          - null
+          description: Exact, case-sensitive value; no trimming. Null clears the field.
+        sexualPreference:
+          type: string
+          nullable: true
+          enum:
+          - heterosexual
+          - homosexual
+          - bisexual
+          - null
+          description: Exact, case-sensitive value; no trimming. Null clears the field. No default value is applied.
+        bio:
+          type: string
+          nullable: true
+          description: Leading and trailing whitespace is stripped before checking the 250-character limit. Empty
+            or whitespace-only strings are stored as null. The limit applies to the trimmed value, not the raw request
+            string.
+        birthDate:
+          type: string
+          nullable: true
+          example: '1995-06-15'
+          description: Use YYYY-MM-DD. The implementation parses with Python date.fromisoformat, which also accepts
+            supported basic and ISO week-date forms. Non-string values other than null and invalid dates return
+            400. Age must be at least 18, calculated using the server current date. Null clears the date; omission
+            preserves it on update.
+    CurrentProfile:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+        gender:
+          type: string
+          nullable: true
+        sexualPreference:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        birthDate:
+          type: string
+          format: date
+          nullable: true
+        location:
+          $ref: '#/components/schemas/OwnLocation'
+      required:
+      - location
+      - userId
+      - gender
+      - sexualPreference
+      - bio
+      - birthDate
+    Interest:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          example: vegan
+          description: 'Database rules: lowercase, no surrounding whitespace, and no leading #. API normalization
+            is undecided.'
+      required:
+      - id
+      - name
+    Photo:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        url:
+          type: string
+          description: Same-origin path to the authenticated image endpoint.
+          example: /api/photos/42
+        isPrimary:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+          description: Timestamp of the original upload.
+      required:
+      - id
+      - url
+      - isPrimary
+      - createdAt
+    LocationSearchResult:
+      type: object
+      description: Photon location candidate with a display label and coordinates; no candidate ID.
+      required:
+      - label
+      - latitude
+      - longitude
+      properties:
+        label:
+          type: string
+          description: Display name identifying the city or neighborhood.
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+    Location:
+      type: object
+      properties:
+        source:
+          type: string
+          enum:
+          - gps
+          - manual
+        label:
+          type: string
+          description: Display name of the city or neighborhood.
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+      required:
+      - source
+      - label
+      - latitude
+      - longitude
+    Relationship:
+      type: object
+      properties:
+        likedByMe:
+          type: boolean
+        likesMe:
+          type: boolean
+        connected:
+          type: boolean
+        canLike:
+          type: boolean
+        canChat:
+          type: boolean
+      required:
+      - likedByMe
+      - likesMe
+      - connected
+      - canLike
+      - canChat
+    PublicUserSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        firstName:
+          type: string
+          nullable: true
+        lastName:
+          type: string
+          nullable: true
+        birthDate:
+          type: string
+          format: date
+          nullable: true
+        primaryPhoto:
+          nullable: true
+          type: object
+          properties:
+            id:
+              type: integer
+              format: int64
+            url:
+              type: string
+              description: Proposed URL for frontend display. The URL supplied instead of a storage key and the
+                access policy are undecided.
+            isPrimary:
+              type: boolean
+          required:
+          - id
+          - url
+          - isPrimary
+        fameRating:
+          type: number
+          description: Formula, range and update timing are undecided.
+        locationLabel:
+          type: string
+    AccountPatch:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: ^[a-zA-ZÀ-ÖØ-öø-ÿŒœŠšŽžŸ'-]{1,100}$
+          description: Letters in the specified ranges, apostrophes and hyphens only. No spaces, digits, trimming
+            or null.
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: ^[a-zA-ZÀ-ÖØ-öø-ÿŒœŠšŽžŸ'-]{1,100}$
+          description: Letters in the specified ranges, apostrophes and hyphens only. No spaces, digits, trimming
+            or null.
+    Account:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        firstName:
+          type: string
+          nullable: true
+        lastName:
+          type: string
+          nullable: true
+      required:
+      - id
+      - username
+      - firstName
+      - lastName
+    PublicProfile:
+      type: object
+      description: Current public profile fields. Does not include the proposed PublicUserSummary extensions.
+      required:
+      - userId
+      - username
+      - firstName
+      - lastName
+      - gender
+      - sexualPreference
+      - bio
+      - birthDate
+      properties:
+        userId:
+          type: integer
+          format: int64
+        username:
+          type: string
+        firstName:
+          type: string
+          nullable: true
+        lastName:
+          type: string
+          nullable: true
+        gender:
+          type: string
+          nullable: true
+        sexualPreference:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        birthDate:
+          type: string
+          format: date
+          nullable: true
+          example: '1995-06-15'
+          description: Birth date in YYYY-MM-DD format; null when unset.
+    InterestList:
+      type: object
+      required:
+      - interests
+      - pagination
+      properties:
+        interests:
+          type: array
+          items:
+            $ref: '#/components/schemas/Interest'
+        pagination:
+          type: object
+          required:
+          - limit
+          - offset
+          - total
+          - hasMore
+          properties:
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 50
+            offset:
+              type: integer
+              minimum: 0
+              maximum: 2147483647
+            total:
+              type: integer
+              minimum: 0
+              description: Total number of tags matching q, before pagination.
+            hasMore:
+              type: boolean
+              description: True when offset plus the returned interest count is less than total.
+    ReceivedLikeList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              user:
+                $ref: '#/components/schemas/PublicUserSummary'
+              likedAt:
+                type: string
+                format: date-time
+        pagination:
+          $ref: '#/components/schemas/ProposedPagination'
+      required:
+      - items
+      - pagination
+    VisitorList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              user:
+                $ref: '#/components/schemas/PublicUserSummary'
+              visitedAt:
+                type: string
+                format: date-time
+        pagination:
+          $ref: '#/components/schemas/ProposedPagination'
+      required:
+      - items
+      - pagination
