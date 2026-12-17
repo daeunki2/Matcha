@@ -1,9 +1,8 @@
 from app.db.session import get_connection
 from werkzeug.exceptions import BadRequest, Forbidden, NotFound
-from app.users import service as users_service
-
 
 def like_user(liker_id: int, liked_id: int) -> dict:
+    from app.users import service as users_service
     if liker_id == liked_id:
         raise BadRequest("You cannot like yourself.")
 
@@ -268,7 +267,7 @@ def get_visitors(user_id: int, limit: int = 20, offset: int = 0) -> dict:
                          AND b.blocked_id = v.visitor_id)
               )
             ORDER BY v.visited_at DESC, u.id DESC
-            LIMIT%s OFFSET %s
+            LIMIT %s OFFSET %s
             """,
             (user_id, limit, offset)
         ).fetchall()
