@@ -2,6 +2,13 @@ openapi: 3.0.3
 info:
   title: Matcha API
   version: 1.0.0
+  description: |-
+    API JSON responses use camelCase keys. Requests accept camelCase or snake_case;
+    duplicate keys after normalization are rejected. Authentication uses browser-managed cookies.
+    POST, PUT, PATCH and DELETE require an allowed Origin, checked before authentication.
+    HTTP exceptions return JSON with a message while preserving status and headers; debug-mode server failures may differ.
+    Fame rating is deferred to M3 (recommendations and search).
+    Operations marked Not implemented / Draft describe planned APIs and are not available routes.
 servers:
 - url: /
   description: Same origin as the documentation
@@ -16,9 +23,9 @@ tags:
 - name: M2-C · Location
   description: GPS consent and manual city or neighborhood location.
 - name: M2-D · User interactions
-  description: Profile visits, likes and mutual connections.
-- name: M2-E · Blocking reports and fame
-  description: Blocking, fake-account reports and fame rating.
+  description: Latest profile visits, outgoing and received likes, and mutual-like status. Lists use limit (1–100, default 20) and offset (0–2147483647, default 0).
+- name: M2-E · Blocking and reports
+  description: Blocking, unblocking, blocked-user lists and fake-account reports. Fame rating is deferred to M3.
 paths:
   /health:
     get:

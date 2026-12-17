@@ -1,9 +1,9 @@
-from datetime import date
 from flask import Blueprint, jsonify, request, g
 from app.auth import service as auth_service
 from app.auth import email_service
 from app.users import service as users_service
-from app.auth.decorators import require_auth
+from app.users import schemas as users_schemas
+from app.auth.decorators import require_auth, require_profile_completed
 import re
 from app.auth import schemas
 from psycopg.errors import UniqueViolation
@@ -26,52 +26,10 @@ def update_my_profile():
     """Validate the authenticated user's profile changes."""
     data = request.get_json(silent=True)
 
-    if not isinstance(data, dict) or not data:
-        return jsonify({"message": "Non-empty JSON object required."}), 400
-
-    allowed_fields = {"gender", "sexual_preference", "bio", "birth_date"}
-
-    if set(data) - allowed_fields:
-        return jsonify({"message": "Unknown profile fields."}), 400
-
-    choices = {
-        "gender": {"man", "woman", "other"},
-        "sexual_preference": {"heterosexual", "homosexual", "bisexual"},
-    }
-
-    for field, allowed in choices.items():
-        if field in data and data[field] is not None:
-            if not isinstance(data[field], str) or data[field] not in allowed:
-                return jsonify({"message": f"Invalid {field}."}), 400
-
-    if "bio" in data and data["bio"] is not None:
-        bio = data["bio"]
-
-        if not isinstance(bio, str):
-            return jsonify({"message": "Bio must be a string."}), 400
-
-        bio = bio.strip()
-
-        if len(bio) > 250:
-            return jsonify({"message": "Bio must be 250 characters or fewer."}), 400
-
-        data["bio"] = bio or None
-
-    if "birth_date" in data and data["birth_date"] is not None:
-        try:
-            birth_date = date.fromisoformat(data["birth_date"])
-        except (TypeError, ValueError):
-            return jsonify({"message": "Invalid birth date."}), 400
-
-        today = date.today()
-        age = today.year - birth_date.year - (
-            (today.month, today.day) < (birth_date.month, birth_date.day)
-        )
-
-        if age < 18:
-            return jsonify({"message": "You must be at least 18 years old."}), 400
-
-        data["birth_date"] = birth_date
+    try:
+        data = users_schemas.validate_profile_update(data)
+    except ValueError as error:
+        return jsonify({"message": str(error)}), 400
 
     profile = users_service.save_my_profile(
         g.current_user["id"],
@@ -212,6 +170,7 @@ def verify_email_change():
 
 @users_bp.route("/users/<int:user_id>/profile", methods=["GET"])
 @require_auth
+@require_profile_completed
 def get_public_profile(user_id):
     """Return another user's public profile."""
     viewer_id = g.current_user["id"]

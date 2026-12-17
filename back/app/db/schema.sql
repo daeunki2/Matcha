@@ -28,6 +28,16 @@ CREATE TABLE users (
         UNIQUE (auth_provider, provider_user_id)
 );
 
+CREATE TABLE IF NOT EXISTS email_change_tokens (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL
+        REFERENCES users(id) ON DELETE CASCADE,
+    new_email VARCHAR(255) NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ
+);
+
 CREATE TABLE email_verification_tokens (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -154,11 +164,54 @@ CREATE UNIQUE INDEX user_photos_one_primary_per_user_idx
     ON user_photos (user_id)
     WHERE is_primary = TRUE;
 
-CREATE TABLE email_change_tokens (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    new_email VARCHAR(255) NOT NULL,
-    token_hash TEXT NOT NULL UNIQUE,
-    expires_at TIMESTAMPTZ NOT NULL,
-    used_at TIMESTAMPTZ
+CREATE TABLE IF NOT EXISTS profile_visits (
+    visitor_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    visited_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    visited_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    PRIMARY KEY (visitor_id, visited_id),
+    CHECK (visitor_id <> visited_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_profile_visits_visited_at
+    ON profile_visits (visited_id, visited_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_likes (
+    liker_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    liked_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    PRIMARY KEY (liker_id, liked_id),
+    CHECK (liker_id <> liked_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_likes_liked_at
+    ON user_likes (liked_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_blocks (
+    blocker_id BIGINT NOT NULL
+        REFERENCES users(id) ON DELETE CASCADE,
+
+    blocked_id BIGINT NOT NULL
+        REFERENCES users(id) ON DELETE CASCADE,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    PRIMARY KEY (blocker_id, blocked_id),
+
+    CHECK (blocker_id <> blocked_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_blocks_blocked_id
+    ON user_blocks (blocked_id, blocker_id);
+
+CREATE TABLE IF NOT EXISTS user_reports (
+    reporter_id BIGINT NOT NULL
+        REFERENCES users(id) ON DELETE CASCADE,
+    reported_id BIGINT NOT NULL
+        REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    PRIMARY KEY (reporter_id, reported_id),
+    CHECK (reporter_id <> reported_id)
 );

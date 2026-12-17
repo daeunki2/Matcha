@@ -182,8 +182,11 @@ paths:
       tags:
       - M2-A · Profiles and accounts
       summary: '[Partially implemented] Get a user''s public profile'
-      description: |-
-        Return basic public profile fields, including birthDate. The frontend calculates the displayed age. The target must have a verified email and a profile row; otherwise return 404. Self-viewing is allowed. Visit tracking, blocking checks, photos, interests, fame and presence are not implemented yet.
+      description: Return basic public profile fields including birthDate. Caller and target must have completed profiles;
+        target email must also be verified. Incomplete caller returns 403; missing, unverified or incomplete target
+        returns 404. A block in either direction returns 403 during visit recording. Self-viewing is allowed without
+        a visit. Every successful non-self GET inserts or updates latest visitedAt, including retries and prefetches.
+        Photos, interests and relationship details are not included. Fame is deferred to M3; presence is future work.
       x-implementation-status: partial
       security:
       - accessCookie: []
@@ -205,10 +208,10 @@ paths:
                   username: alex
                   firstName: Alex
                   lastName: Martin
-                  gender: null
-                  sexualPreference: null
+                  gender: woman
+                  sexualPreference: bisexual
                   bio: Hello!
-                  birthDate: null
+                  birthDate: '1995-06-15'
         '401':
           description: A valid access cookie and database session are required.
           content:
@@ -220,20 +223,32 @@ paths:
         '500':
           description: Unhandled database or server error. A JSON error body is not guaranteed.
         '404':
-          description: Target user does not exist, has an unverified email or has no profile row.
+          description: Missing user/profile, incomplete target profile or unverified target email.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Message'
               example:
                 message: Profile not found.
+        '403':
+          description: Caller profile is incomplete or a block exists in either direction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                profile:
+                  value:
+                    message: Profile completion required.
+                blocked:
+                  value:
+                    message: You cannot interact with this user.
       parameters:
       - name: id
         in: path
         required: true
-        description: Target user ID; the authenticated user's own ID is allowed. The route accepts non-negative
-          integers, including 0 (which normally has no matching user). Values that do not match the integer route
-          return Flask's routing 404, without a guaranteed JSON body.
+        description: Target user ID; self-viewing is allowed. Non-negative integer route. Invalid route values return
+          JSON 404.
         schema:
           type: integer
           format: int64
@@ -1019,16 +1034,13 @@ paths:
                 latitude: 48.8566
                 longitude: 2.3522
         '400':
-          description: Invalid JSON object, source, coordinates, GPS consent or manual label; duplicate keys after JSON normalization. Malformed JSON may return HTML.
+          description: Invalid JSON object, source, coordinates, GPS consent or manual label; duplicate keys after JSON normalization. Malformed JSON returns a JSON message.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Message'
               example:
                 message: GPS consent is required.
-            text/html:
-              schema:
-                type: string
         '401':
           description: A valid access cookie and database session are required.
           content:
@@ -1080,442 +1092,599 @@ paths:
     post:
       tags:
       - M2-D · User interactions
-      summary: '[Not implemented · Draft] Like a user'
-      description: |-
-        Like an eligible user's profile photo. Require the caller's primary photo and no block in either direction. A new like returns 201; a repeated like returns 200 without another event. Mutual likes create a connection. Reject self-likes with 400, missing caller photo with 403 and hidden/missing targets with 404. Requires authentication and an allowed Origin.
-      x-implementation-status: not-implemented
+      summary: '[Implemented] Like a user'
+      description: New and repeated likes return 200; repeated likes preserve createdAt. Both users must exist. A
+        block in either direction returns 403. The target must have verified email and a completed profile, otherwise
+        404. The caller must have a primary photo. isConnected reflects the reverse like. No chat or notification
+        action is implemented. No request body is required. An allowed Origin is checked before authentication. Requires
+        authentication and a completed caller profile.
+      x-implementation-status: implemented
       security:
       - accessCookie: []
-      responses:
-        '201':
-          description: Proposed new like.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Relationship'
-        '200':
-          description: Proposed success response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Relationship'
-        '400':
-          description: Invalid input (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          description: A valid access cookie and database session are required.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '403':
-          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
-            Origin.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: Target not found or hidden (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
       parameters:
       - name: id
         in: path
         required: true
-        description: Target user ID. Whether self-interactions are allowed depends on the policies described for
-          each operation.
+        description: Target user ID. Non-negative integer route; self-interactions return 400. IDs outside the database
+          range are not explicitly validated.
         schema:
           type: integer
           format: int64
-          minimum: 1
-    delete:
-      tags:
-      - M2-D · User interactions
-      summary: '[Not implemented · Draft] Unlike or disconnect'
-      description: |-
-        Remove the caller's outgoing like and disable the connection and chat. Preserve message history and suppress subsequent notifications from the target to the caller. Record one disconnection notification for a previously connected partner, subject to blocking. Re-liking clears only the caller's suppression. Return 204 when already absent. Requires authentication and an allowed Origin.
-      x-implementation-status: not-implemented
-      security:
-      - accessCookie: []
-      responses:
-        '204':
-          description: Proposed action applied or already in the requested state. No body.
-        '400':
-          description: Invalid input (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          description: A valid access cookie and database session are required.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '403':
-          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
-            Origin.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: Target not found (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-      parameters:
-      - name: id
-        in: path
-        required: true
-        description: Target user ID. Whether self-interactions are allowed depends on the policies described for
-          each operation.
-        schema:
-          type: integer
-          format: int64
-          minimum: 1
-  /api/users/me/likes/received:
-    get:
-      tags:
-      - M2-D · User interactions
-      summary: '[Not implemented · Draft] List received likes'
-      description: |-
-        List active incoming likes, excluding blocking relationships. Order by likedAt descending, then user ID. Use limit/offset pagination. Requires authentication.
-      x-implementation-status: not-implemented
-      security:
-      - accessCookie: []
-      responses:
-        '200':
-          description: Proposed success response.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ReceivedLikeList'
-        '400':
-          description: Invalid input (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          description: A valid access cookie and database session are required.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '403':
-          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
-            Origin.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-      parameters:
-      - name: limit
-        in: query
-        description: Proposed page size.
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 50
-          default: 20
-      - name: offset
-        in: query
-        description: Number of entries to skip in the sorted results.
-        schema:
-          type: integer
           minimum: 0
-          maximum: 2147483647
-          default: 0
-  /api/users/me/visitors:
-    get:
-      tags:
-      - M2-D · User interactions
-      summary: '[Not implemented · Draft] List profile visitors'
-      description: |-
-        List one entry per visitor with the latest visitedAt; do not count visits. Exclude self-visits and blocking relationships. Order by visitedAt descending, then user ID. Only explicit profile views generate visit events; exclude image loads, prefetch and duplicate retries. Requires authentication.
-      x-implementation-status: not-implemented
-      security:
-      - accessCookie: []
       responses:
         '200':
-          description: Proposed success response.
+          description: Outgoing like exists; mutual-like status returned.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VisitorList'
+                $ref: '#/components/schemas/LikeResult'
+              example:
+                isLiked: true
+                isConnected: false
         '400':
-          description: Invalid input (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          description: A valid access cookie and database session are required.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '403':
-          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
-            Origin.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-      parameters:
-      - name: limit
-        in: query
-        description: Proposed page size.
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 50
-          default: 20
-      - name: offset
-        in: query
-        description: Number of entries to skip in the sorted results.
-        schema:
-          type: integer
-          minimum: 0
-          maximum: 2147483647
-          default: 0
-  /api/users/{id}/blocks:
-    post:
-      tags:
-      - M2-E · Blocking reports and fame
-      summary: '[Not implemented · Draft] Block a user'
-      description: |-
-        Block a user without deleting likes or message history. A block in either direction prevents profile/photo access, connection, chat and notifications, and hides the user from discovery. Reject self-blocks with 400 and missing targets with 404. Repeated requests return 204. Requires authentication and an allowed Origin.
-      x-implementation-status: not-implemented
-      security:
-      - accessCookie: []
-      responses:
-        '204':
-          description: Proposed action applied or already in the requested state. No body.
-        '400':
-          description: Invalid input (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          description: A valid access cookie and database session are required.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '403':
-          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
-            Origin.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: Target not found (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-      parameters:
-      - name: id
-        in: path
-        required: true
-        description: Target user ID. Whether self-interactions are allowed depends on the policies described for
-          each operation.
-        schema:
-          type: integer
-          format: int64
-          minimum: 1
-    delete:
-      tags:
-      - M2-E · Blocking reports and fame
-      summary: '[Not implemented · Draft] Unblock a user'
-      description: |-
-        Remove only the caller's block. A connection becomes available again only if mutual likes remain and neither side blocks the other. Do not recreate withdrawn likes or clear unlike-based notification restrictions. Repeated requests return 204. Requires authentication and an allowed Origin.
-      x-implementation-status: not-implemented
-      security:
-      - accessCookie: []
-      responses:
-        '204':
-          description: Proposed success response.
-        '400':
-          description: Invalid input (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          description: A valid access cookie and database session are required.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '403':
-          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
-            Origin.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-      parameters:
-      - name: id
-        in: path
-        required: true
-        description: Target user ID. Whether self-interactions are allowed depends on the policies described for
-          each operation.
-        schema:
-          type: integer
-          format: int64
-          minimum: 1
-  /api/users/{id}/reports:
-    post:
-      tags:
-      - M2-E · Blocking reports and fame
-      summary: '[Not implemented · Draft] Report a fake account'
-      description: |-
-        Report a user as a fake account. No request body is required. Store only the reporter ID, target ID and creation time. Do not automatically block or change fame. Return 201 for a new report, 204 without storing duplicate or self-reports, and 404 for a missing target. Requires authentication and an allowed Origin.
-      x-implementation-status: not-implemented
-      security:
-      - accessCookie: []
-      responses:
-        '204':
-          description: Proposed duplicate or self report ignored. No body.
-        '201':
-          description: Proposed success response.
+          description: Self-interaction or invalid optional JSON body. Malformed JSON also returns a JSON 400.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Message'
-        '400':
-          description: Invalid input (draft).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+              examples:
+                self:
+                  value:
+                    message: You cannot like yourself.
+                duplicate:
+                  value:
+                    message: Duplicate JSON key after conversion.
         '401':
-          description: A valid access cookie and database session are required.
+          description: Missing or invalid access cookie or inactive session.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Authentication required.
         '403':
-          description: Permission or relationship policy violation. For write requests, this also includes a disallowed
-            Origin.
+          description: Origin, caller completion, blocking or primary-photo check failed.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Server error (shared JSON error handling planned).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+              examples:
+                origin:
+                  value:
+                    message: Forbidden origin.
+                profile:
+                  value:
+                    message: Profile completion required.
+                blocked:
+                  value:
+                    message: You cannot interact with this user.
+                photo:
+                  value:
+                    message: A profile picture is required.
         '404':
-          description: Target not found (draft).
+          description: A user is missing, or target email is unverified or target profile incomplete.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/Message'
+              examples:
+                user:
+                  value:
+                    message: User not found.
+                profile:
+                  value:
+                    message: Profile not found.
+        '500':
+          description: Unhandled server failure. Debug mode can return a non-JSON response.
+    delete:
+      tags:
+      - M2-D · User interactions
+      summary: '[Implemented] Unlike a user'
+      description: Remove only the outgoing like; the reverse like is retained. Return 200 even if no outgoing like
+        exists. Both users must exist. Target completion, email verification, blocking and caller photo are not separately
+        checked by the service. No chat or notification action is implemented. No request body is required. An allowed
+        Origin is checked before authentication. Requires authentication and a completed caller profile.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
       parameters:
       - name: id
         in: path
         required: true
-        description: Target user ID. Whether self-interactions are allowed depends on the policies described for
-          each operation.
+        description: Target user ID. Non-negative integer route; self-interactions return 400. IDs outside the database
+          range are not explicitly validated.
         schema:
           type: integer
           format: int64
-          minimum: 1
-  /api/users/me/blocks:
+          minimum: 0
+      responses:
+        '200':
+          description: Outgoing like removed or already absent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikeResult'
+              example:
+                isLiked: false
+                isConnected: false
+        '400':
+          description: Self-interaction or invalid optional JSON body. Malformed JSON also returns a JSON 400.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                self:
+                  value:
+                    message: You cannot unlike yourself.
+                duplicate:
+                  value:
+                    message: Duplicate JSON key after conversion.
+        '401':
+          description: Missing or invalid access cookie or inactive session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Authentication required.
+        '403':
+          description: Disallowed Origin or incomplete caller profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                origin:
+                  value:
+                    message: Forbidden origin.
+                profile:
+                  value:
+                    message: Profile completion required.
+        '404':
+          description: Target user is missing (block/unblock/unlike also require the caller record).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: User not found.
+        '500':
+          description: Unhandled server failure. Debug mode can return a non-JSON response.
+  /api/users/me/likes/received:
     get:
       tags:
-      - M2-E · Blocking reports and fame
-      summary: '[Not implemented · Draft] List my blocks'
-      description: |-
-        List blocked users with userId, username and blockedAt for unblocking. Do not include photos, location or presence. Order by blockedAt descending, then user ID. Use limit/offset pagination. Requires authentication.
-      x-implementation-status: not-implemented
+      - M2-D · User interactions
+      summary: '[Implemented] List received likes'
+      description: Items contain liker id, username and createdAt. Excludes blocks in either direction. Ordered by
+        createdAt descending, then user ID descending. Uses limit/offset pagination. Response contains only items;
+        no total, hasMore or pagination metadata. Empty pages return items=[]. Requires authentication and a completed
+        caller profile.
+      x-implementation-status: implemented
       security:
       - accessCookie: []
       parameters:
       - name: limit
         in: query
-        schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
       - name: offset
         in: query
-        schema: {type: integer, minimum: 0, maximum: 2147483647, default: 0}
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
       responses:
         '200':
-          description: Proposed blocked-user page.
+          description: Requested page.
           content:
             application/json:
               schema:
-                type: object
-                required: [items, pagination]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      type: object
-                      required: [userId, username, blockedAt]
-                      properties:
-                        userId: {type: integer, format: int64}
-                        username: {type: string}
-                        blockedAt: {type: string, format: date-time}
-                  pagination:
-                    $ref: '#/components/schemas/ProposedPagination'
+                $ref: '#/components/schemas/ReceivedLikeList'
               example:
-                items: []
-                pagination: {limit: 20, offset: 0, total: 0, hasMore: false}
+                items:
+                - id: 2
+                  username: alex
+                  createdAt: '2026-12-17T12:00:00+00:00'
         '400':
-          description: Invalid pagination.
+          description: Invalid pagination input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                invalid:
+                  value:
+                    message: Invalid pagination parameters.
+                limit:
+                  value:
+                    message: Limit must be between 1 and 100.
+                offset:
+                  value:
+                    message: Offset must be between 0 and 2147483647.
         '401':
-          description: Authentication required.
+          description: Missing or invalid access cookie or inactive session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Authentication required.
+        '403':
+          description: Caller profile is incomplete.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                profile:
+                  value:
+                    message: Profile completion required.
+        '500':
+          description: Unhandled server failure. Debug mode can return a non-JSON response.
+  /api/users/me/visitors:
+    get:
+      tags:
+      - M2-D · User interactions
+      summary: '[Implemented] List profile visitors'
+      description: Items contain visitor id, username and latest visitedAt. Excludes blocks in either direction. Ordered
+        by visitedAt descending, then user ID descending. Successful non-self public profile GETs insert or refresh
+        one record per visitor/target pair, including retries and prefetches. Self-views are not recorded. Uses limit/offset
+        pagination. Response contains only items; no total, hasMore or pagination metadata. Empty pages return items=[].
+        Requires authentication and a completed caller profile.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
+      responses:
+        '200':
+          description: Requested page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitorList'
+              example:
+                items:
+                - id: 2
+                  username: alex
+                  visitedAt: '2026-12-17T12:00:00+00:00'
+        '400':
+          description: Invalid pagination input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                invalid:
+                  value:
+                    message: Invalid pagination parameters.
+                limit:
+                  value:
+                    message: Limit must be between 1 and 100.
+                offset:
+                  value:
+                    message: Offset must be between 0 and 2147483647.
+        '401':
+          description: Missing or invalid access cookie or inactive session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Authentication required.
+        '403':
+          description: Caller profile is incomplete.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                profile:
+                  value:
+                    message: Profile completion required.
+        '500':
+          description: Unhandled server failure. Debug mode can return a non-JSON response.
+  /api/users/{id}/blocks:
+    post:
+      tags:
+      - M2-E · Blocking and reports
+      summary: '[Implemented] Block a user'
+      description: Insert the outgoing block without deleting likes or visits. Repeated blocks return 204. Both users
+        must exist; target verification and completion are not required. Current enforcement prevents likes and non-self
+        public profile access and filters received likes and visitors in either direction. Other users' photos are
+        already inaccessible under the current owner-only photo policy. Chat, discovery and notification enforcement
+        are future work. No request body is required. An allowed Origin is checked before authentication. Requires
+        authentication and a completed caller profile.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Target user ID. Non-negative integer route; self-interactions return 400. IDs outside the database
+          range are not explicitly validated.
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+      responses:
+        '204':
+          description: Applied or already in the requested state. No response body.
+        '400':
+          description: Self-interaction or invalid optional JSON body. Malformed JSON also returns a JSON 400.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                self:
+                  value:
+                    message: You cannot block yourself.
+                duplicate:
+                  value:
+                    message: Duplicate JSON key after conversion.
+        '401':
+          description: Missing or invalid access cookie or inactive session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Authentication required.
+        '403':
+          description: Disallowed Origin or incomplete caller profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                origin:
+                  value:
+                    message: Forbidden origin.
+                profile:
+                  value:
+                    message: Profile completion required.
+        '404':
+          description: Target user is missing (block/unblock/unlike also require the caller record).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: User not found.
+        '500':
+          description: Unhandled server failure. Debug mode can return a non-JSON response.
+    delete:
+      tags:
+      - M2-E · Blocking and reports
+      summary: '[Implemented] Unblock a user'
+      description: Delete only the caller's outgoing block. Both users must exist. Repeated unblocks return 204. Reverse
+        blocks and existing likes remain unchanged; no chat or notification side effects are implemented. No request
+        body is required. An allowed Origin is checked before authentication. Requires authentication and a completed
+        caller profile.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Target user ID. Non-negative integer route; self-interactions return 400. IDs outside the database
+          range are not explicitly validated.
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+      responses:
+        '204':
+          description: Applied or already in the requested state. No response body.
+        '400':
+          description: Self-interaction or invalid optional JSON body. Malformed JSON also returns a JSON 400.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                self:
+                  value:
+                    message: You cannot unblock yourself.
+                duplicate:
+                  value:
+                    message: Duplicate JSON key after conversion.
+        '401':
+          description: Missing or invalid access cookie or inactive session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Authentication required.
+        '403':
+          description: Disallowed Origin or incomplete caller profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                origin:
+                  value:
+                    message: Forbidden origin.
+                profile:
+                  value:
+                    message: Profile completion required.
+        '404':
+          description: Target user is missing (block/unblock/unlike also require the caller record).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: User not found.
+        '500':
+          description: Unhandled server failure. Debug mode can return a non-JSON response.
+  /api/users/{id}/reports:
+    post:
+      tags:
+      - M2-E · Blocking and reports
+      summary: '[Implemented] Report a fake account'
+      description: Store the reporter ID, target ID and creation time. New and duplicate reports both return 204.
+        Self-reports return 400. The target must exist; target verification, completion and blocking are not checked.
+        Reporting does not automatically block or change fame. Fame rating is deferred to M3. No request body is required.
+        An allowed Origin is checked before authentication. Requires authentication and a completed caller profile.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Target user ID. Non-negative integer route; self-interactions return 400. IDs outside the database
+          range are not explicitly validated.
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+      responses:
+        '204':
+          description: Applied or already in the requested state. No response body.
+        '400':
+          description: Self-interaction or invalid optional JSON body. Malformed JSON also returns a JSON 400.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                self:
+                  value:
+                    message: You cannot report yourself.
+                duplicate:
+                  value:
+                    message: Duplicate JSON key after conversion.
+        '401':
+          description: Missing or invalid access cookie or inactive session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Authentication required.
+        '403':
+          description: Disallowed Origin or incomplete caller profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                origin:
+                  value:
+                    message: Forbidden origin.
+                profile:
+                  value:
+                    message: Profile completion required.
+        '404':
+          description: Target user is missing (block/unblock/unlike also require the caller record).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: User not found.
+        '500':
+          description: Unhandled server failure. Debug mode can return a non-JSON response.
+  /api/users/me/blocks:
+    get:
+      tags:
+      - M2-E · Blocking and reports
+      summary: '[Implemented] List my blocks'
+      description: Items contain blocked user id, username and createdAt. Ordered by createdAt descending, then user
+        ID descending. Lists only the caller's outgoing blocks. Uses limit/offset pagination. Response contains only
+        items; no total, hasMore or pagination metadata. Empty pages return items=[]. Requires authentication and
+        a completed caller profile.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 0
+      responses:
+        '200':
+          description: Requested page.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockedUserList'
+              example:
+                items:
+                - id: 2
+                  username: alex
+                  createdAt: '2026-12-17T12:00:00+00:00'
+        '400':
+          description: Invalid pagination input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                invalid:
+                  value:
+                    message: Invalid pagination parameters.
+                limit:
+                  value:
+                    message: Limit must be between 1 and 100.
+                offset:
+                  value:
+                    message: Offset must be between 0 and 2147483647.
+        '401':
+          description: Missing or invalid access cookie or inactive session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: Authentication required.
+        '403':
+          description: Caller profile is incomplete.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              examples:
+                profile:
+                  value:
+                    message: Profile completion required.
+        '500':
+          description: Unhandled server failure. Debug mode can return a non-JSON response.
 components:
   parameters:
     PhotoId:
@@ -1554,16 +1723,13 @@ components:
           example:
             message: Forbidden origin.
     PhotoNotFound:
-      description: No matching photo owned by the current user, or the image file is missing when retrieved. Flask routing errors can return HTML.
+      description: No matching photo owned by the current user, or the image file is missing when retrieved. Flask routing errors return a JSON message.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Message'
           example:
             message: Photo not found.
-        text/html:
-          schema:
-            type: string
     PhotoServerError:
       description: Unhandled database, storage or server error. A JSON error body is not guaranteed.
   schemas:
@@ -1802,6 +1968,18 @@ components:
       - label
       - latitude
       - longitude
+    LikeResult:
+      type: object
+      required:
+      - isLiked
+      - isConnected
+      properties:
+        isLiked:
+          type: boolean
+          description: Whether the caller likes the target after this operation.
+        isConnected:
+          type: boolean
+          description: Whether both users like each other after this operation; false after unlike.
     Relationship:
       type: object
       properties:
@@ -1858,7 +2036,7 @@ components:
           - isPrimary
         fameRating:
           type: number
-          description: Formula, range and update timing are undecided.
+          description: Deferred to M3; not returned by current M2 APIs. Formula, range and update timing are undecided.
         locationLabel:
           type: string
     AccountPatch:
@@ -1973,37 +2151,67 @@ components:
               description: True when offset plus the returned interest count is less than total.
     ReceivedLikeList:
       type: object
-      properties:
-        items:
-          type: array
-          items:
-            type: object
-            properties:
-              user:
-                $ref: '#/components/schemas/PublicUserSummary'
-              likedAt:
-                type: string
-                format: date-time
-        pagination:
-          $ref: '#/components/schemas/ProposedPagination'
       required:
       - items
-      - pagination
-    VisitorList:
-      type: object
       properties:
         items:
           type: array
           items:
             type: object
+            required:
+            - id
+            - username
+            - createdAt
             properties:
-              user:
-                $ref: '#/components/schemas/PublicUserSummary'
+              id:
+                type: integer
+                format: int64
+              username:
+                type: string
+              createdAt:
+                type: string
+                format: date-time
+    VisitorList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - username
+            - visitedAt
+            properties:
+              id:
+                type: integer
+                format: int64
+              username:
+                type: string
               visitedAt:
                 type: string
                 format: date-time
-        pagination:
-          $ref: '#/components/schemas/ProposedPagination'
+    BlockedUserList:
+      type: object
       required:
       - items
-      - pagination
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - username
+            - createdAt
+            properties:
+              id:
+                type: integer
+                format: int64
+              username:
+                type: string
+              createdAt:
+                type: string
+                format: date-time

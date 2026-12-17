@@ -3,6 +3,7 @@
 from flask import Flask, jsonify, request
 from flasgger import Swagger
 from pathlib import Path
+from werkzeug.exceptions import HTTPException
 from flask import send_from_directory, render_template_string
 from app.json_provider import MatchaJSONProvider, convert_keys, to_snake_case
 from app.auth.router import auth_bp
@@ -15,14 +16,17 @@ from app.users.router import users_bp
 from app.users.interest_router import interests_bp
 from app.users.photo_router import photos_bp
 from app.users.location_router import location_bp
+from app.users.interaction_router import interaction_bp
 
 app = Flask(__name__)
 app.json = MatchaJSONProvider(app)
 app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024
 
+
 @app.errorhandler(413)
 def handle_payload_too_large(error):
     return jsonify({"message": "Request body is too large."}), 413
+
 
 ALLOWED_ORIGINS = {
     origin.strip()
@@ -30,12 +34,24 @@ ALLOWED_ORIGINS = {
     if origin.strip()
 }
 if os.environ.get("APP_ENV", "production") == "development":
-    ALLOWED_ORIGINS.update({
-        "http://localhost:8080",
-        "http://127.0.0.1:8080",
-        "http://localhost:5001",
-        "http://127.0.0.1:5001",
+    ALLOWED_ORIGINS.update(
+        {
+            "http://localhost:8080",
+            "http://127.0.0.1:8080",
+            "http://localhost:5001",
+            "http://127.0.0.1:5001",
+        }
+    )
+
+@app.errorhandler(HTTPException)
+def handle_http_exception(error):
+    response = error.get_response()
+    response.data = app.json.dumps({
+        "message": error.description
     })
+    response.content_type = "application/json"
+    return response
+
 
 @app.before_request
 def validate_origin():
@@ -79,9 +95,13 @@ app.secret_key = os.environ["SECRET_KEY"]
 oauth.init_app(app)
 
 DOCS_DIR = Path(__file__).resolve().parent.parent / "docs"
+
+
 @app.get("/docs/spec/<path:filename>")
 def openapi_spec(filename):
     return send_from_directory(DOCS_DIR, filename)
+
+
 @app.get("/docs")
 def swagger_ui():
     return render_template_string("""
@@ -104,9 +124,11 @@ def swagger_ui():
     </body>
     </html>
     """)
+
+
 Swagger(app)
 
-#Blue Print
+# Blue Print
 app.register_blueprint(auth_bp, url_prefix="/api/auth")
 app.register_blueprint(google_bp, url_prefix="/api/auth")
 app.register_blueprint(oauth_bp, url_prefix="/api/auth")
@@ -115,6 +137,8 @@ app.register_blueprint(users_bp, url_prefix="/api")
 app.register_blueprint(interests_bp, url_prefix="/api")
 app.register_blueprint(photos_bp, url_prefix="/api")
 app.register_blueprint(location_bp, url_prefix="/api")
+app.register_blueprint(interaction_bp, url_prefix="/api")
+
 
 @app.get("/health")
 def health():

@@ -236,8 +236,12 @@ paths:
       tags:
       - Authentication
       summary: Get the authenticated user
-      description: |-
-        Return the authenticated user with profileCompleted and permissions. Requires a valid access token and an active session. Completion currently checks only whether a profile row exists; browse, like and chat flags mirror that value and do not yet enforce photo or relationship rules.
+      description: Return authenticated user information, profileCompleted and permissions. Requires a valid access
+        token and active session. Completion requires nonblank firstName and lastName, non-null gender, sexualPreference
+        and birthDate, nonblank bio, valid latitude/longitude, at least three interests and a primary photo. The completion
+        query does not revalidate age or enum values; profile writes perform those validations. canEditProfile is
+        always true; the remaining flags mirror profileCompleted. Target-specific checks still apply. canChat is a
+        permission flag, not an implemented chat API.
       security:
       - accessCookie: []
       responses:
@@ -260,6 +264,7 @@ paths:
                   canBrowseProfiles: false
                   canLike: false
                   canChat: false
+                  canInteract: false
         '401':
           description: Missing or invalid access JWT, invalid claims, or no matching active user/session.
           content:
@@ -862,11 +867,19 @@ components:
           type: boolean
         profileCompleted:
           type: boolean
-          description: Current implementation only checks profile row existence. M2 required-field policy is pending.
+          description: Completion requires nonblank firstName and lastName, non-null gender, sexualPreference and birthDate,
+            nonblank bio, valid latitude/longitude, at least three interests and a primary photo. The completion query
+            does not revalidate age or enum values; profile writes perform those validations.
         permissions:
           type: object
-          description: Current scaffolding; target-specific authorization is not implemented by these flags.
-          required: [canEditProfile, canBrowseProfiles, canLike, canChat]
+          description: canEditProfile is always true; all other flags mirror profileCompleted. Public profile and interaction
+            routes enforce caller completion. Target-specific restrictions are checked separately; chat is not implemented.
+          required:
+          - canEditProfile
+          - canBrowseProfiles
+          - canLike
+          - canChat
+          - canInteract
           properties:
             canEditProfile:
               type: boolean
@@ -875,6 +888,8 @@ components:
             canLike:
               type: boolean
             canChat:
+              type: boolean
+            canInteract:
               type: boolean
     OAuthCompleteRequest:
       type: object
