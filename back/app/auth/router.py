@@ -3,13 +3,16 @@ from psycopg.errors import UniqueViolation
 
 from app.auth import email_service, schemas, service
 from app.users import service as users_service
-
+from app.rate_limiter import (enforce_rate_limit,enforce_ip_rate_limit,release_rate_limit,)
 
 auth_bp = Blueprint("auth", __name__)
 
 
 @auth_bp.route("/signup", methods=["POST"])
 def register():
+    
+    enforce_ip_rate_limit("signup_ip")
+    
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
@@ -20,6 +23,8 @@ def register():
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
 
+    enforce_rate_limit("signup_email",validated_data["email"].lower(),)
+    
     try:
         service.register_user(
             username=validated_data["username"],
@@ -78,6 +83,9 @@ def verify_email_route():
 @auth_bp.route("/resend-verification", methods=["POST"])
 def resend_verification_route():
     """Handle a verification email resend request."""
+
+    enforce_ip_rate_limit("resend_ip")
+
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
@@ -89,6 +97,9 @@ def resend_verification_route():
         schemas.validate_email_format(email)
     except ValueError:
         return jsonify({"message": "Please check your input."}), 400
+    
+    enforce_rate_limit("resend_email", email.lower())
+    
     try:
         service.resend_verification_email(email)
     except email_service.EmailDeliveryError:
@@ -104,6 +115,9 @@ def resend_verification_route():
 @auth_bp.route("/login", methods=["POST"])
 def login():
     """Handle a login request."""
+    
+    enforce_ip_rate_limit("login_ip")
+    
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
@@ -113,6 +127,8 @@ def login():
         validated_data = schemas.validate_login(data)
     except ValueError:
         return jsonify({"message": "Please check your input."}), 400
+
+    expires_at = enforce_rate_limit("login_username",validated_data["username"],)
 
     try:
         user = service.authenticate_user(
@@ -234,6 +250,9 @@ def logout():
 
 @auth_bp.route("/forgot-password", methods=["POST"])
 def forgot_password():
+    
+    enforce_ip_rate_limit("forgot_password_ip")
+    
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
@@ -245,6 +264,8 @@ def forgot_password():
         schemas.validate_email_format(email)
     except ValueError:
         return jsonify({"message": "Please check your input."}), 400
+
+    enforce_rate_limit("forgot_password_email", email.lower())
 
     try:
         service.request_password_reset(email)
@@ -263,6 +284,9 @@ def forgot_password():
     
 @auth_bp.route("/reset-password", methods=["POST"])
 def reset_password():
+    
+    enforce_ip_rate_limit("reset_password_ip")
+    
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
@@ -292,10 +316,10 @@ def reset_password():
             "message": messages.get(code, "Please check your input."),
         }), 400
 
-    success = service.reset_password(
-        validated_data["token"],
-        validated_data["password"],
-    )
+    enforce_rate_limit("reset_password_token", validated_data["token"],)
+
+
+    success = service.reset_password(validated_data["token"],validated_data["password"],)
 
     if not success:
         return jsonify({

@@ -215,3 +215,16 @@ CREATE TABLE IF NOT EXISTS user_reports (
     PRIMARY KEY (reporter_id, reported_id),
     CHECK (reporter_id <> reported_id)
 );
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+    action VARCHAR(50) NOT NULL,
+    identifier TEXT NOT NULL,
+    request_count INTEGER NOT NULL DEFAULT 1,
+    expires_at TIMESTAMPTZ NOT NULL,
+
+    PRIMARY KEY (action, identifier),
+    CHECK (request_count > 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_rate_limits_expires_at
+    ON rate_limits (expires_at);

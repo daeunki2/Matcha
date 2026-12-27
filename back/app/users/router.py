@@ -6,7 +6,7 @@ from app.users import schemas as users_schemas
 from app.auth.decorators import require_auth, require_profile_completed
 from app.auth import schemas
 from psycopg.errors import UniqueViolation
-
+from app.rate_limiter import (enforce_rate_limit,enforce_ip_rate_limit,release_rate_limit,)
 users_bp = Blueprint("users", __name__)
 
 
@@ -69,6 +69,9 @@ def update_user_account():
 @require_auth
 def request_email_change():
     """Request an email address change."""
+    
+    enforce_ip_rate_limit("email_change_ip")
+    
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict) or not data:
@@ -89,6 +92,9 @@ def request_email_change():
         schemas.validate_email_format(new_email)
     except ValueError:
         return jsonify({"message": "Invalid email address."}), 400
+
+    enforce_rate_limit("email_change_user",g.current_user["id"],)
+
 
     try:
         result = users_service.request_email_change(
