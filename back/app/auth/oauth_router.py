@@ -2,7 +2,7 @@
 import re
 import psycopg
 from flask import Blueprint, request
-from app.auth import service
+from app.auth import service, schemas
 
 oauth_bp = Blueprint("oauth_complete", __name__)
 
@@ -20,10 +20,11 @@ def complete_oauth():
         return {"message": "Invalid request."}, 400
 
     username = data.get("username")
-    if not isinstance(username, str) or not re.fullmatch(
-        r"[A-Za-z0-9_]{3,50}", username
-    ):
-        return {"message": "Invalid username."}, 400
+
+    try:
+        schemas.validate_username(username, min_length=3)
+    except ValueError as error:
+        return {"message": str(error)}, 400
 
     try:
         user_id = service.complete_pending_oauth_signup(username, token)

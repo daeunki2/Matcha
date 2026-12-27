@@ -68,25 +68,51 @@ def create_verification_record(conn, user_id):
 
 
 def verify_email(token):
-    """Verify a one-time email token and activate the user."""
     token_hash = tokens.hash_token(token)
 
     with get_connection() as conn:
+        row = conn.execute(
+            """
+            SELECT user_id
+            FROM email_verification_tokens
+            WHERE token_hash = %s
+            """,
+            (token_hash,),
+        ).fetchone()
+
+        if row is None:
+            return False
+
+        user_id = row[0]
+
+        user = conn.execute(
+            """
+            SELECT id
+            FROM users
+            WHERE id = %s
+            AND is_verified = FALSE
+            FOR UPDATE
+            """,
+            (user_id,),
+        ).fetchone()
+
+        if user is None:
+            return False
+
         result = conn.execute(
             """
             UPDATE email_verification_tokens
             SET used_at = NOW()
             WHERE token_hash = %s
+            AND user_id = %s
             AND used_at IS NULL
             AND expires_at > NOW()
             RETURNING user_id
             """,
-            (token_hash,),
-        )
+            (token_hash, user_id),
+        ).fetchone()
 
-        row = result.fetchone()
-
-        if row is None:
+        if result is None:
             return False
 
         conn.execute(
@@ -95,23 +121,24 @@ def verify_email(token):
             SET is_verified = TRUE
             WHERE id = %s
             """,
-            (row[0],),
+            (user_id,),
         )
 
     return True
 
 def find_unverified_user(conn, email):
-    """Find an unverified user by email."""
     result = conn.execute(
         """
         SELECT id
         FROM users
         WHERE email = %s
         AND is_verified = FALSE
+        FOR UPDATE
         """,
         (email,),
     )
     row = result.fetchone()
+
     return row[0] if row is not None else None
 
 def resend_verification_email(email):

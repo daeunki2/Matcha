@@ -54,13 +54,10 @@ def update_user_account():
 
     for field in ("first_name", "last_name"):
         if field in data:
-            name = data[field]
-
-            if not isinstance(name, str):
-                return jsonify({"message": f"Invalid {field}."}), 400
-
-            if not re.fullmatch(r"[a-zA-ZÀ-ÖØ-öø-ÿŒœŠšŽžŸ'-]{1,100}", name):
-                return jsonify({"message": f"Invalid {field}."}), 400
+            try:
+                schemas.validate_name(data[field], field)
+            except ValueError as error:
+                return jsonify({"message": str(error)}), 400
     
     user = users_service.update_user_account(
         g.current_user["id"],

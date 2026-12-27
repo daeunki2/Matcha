@@ -23,17 +23,9 @@ def validate_registration(data):
         if not value.strip():
             raise ValueError(f"{field} cannot be empty")
         
-        if field == "username" and len(value) > 50:
-            raise ValueError(f"{field} is too long")
-
-        if field == "email" and len(value) > 255:
-            raise ValueError(f"{field} is too long")
-
-        if field == "last_name" and len(value) > 100:
-            raise ValueError(f"{field} is too long")
-        if field == "first_name" and len(value) > 100:
-            raise ValueError(f"{field} is too long")
-
+    validate_username(data["username"])
+    validate_name(data["first_name"], "first_name")
+    validate_name(data["last_name"], "last_name")
     validate_password(data["password"])
     validate_email_format(data["email"])
     return data
@@ -98,3 +90,26 @@ def validate_password_reset(data):
         "token": token,
         "password": password,
     }
+    
+def validate_username(username, min_length=1):
+    if not isinstance(username, str):
+        raise ValueError("Username must be a string.")
+
+    if not min_length <= len(username) <= 50:
+        raise ValueError(
+            f"Username must be between {min_length} and 50 characters."
+        )
+
+    if not re.fullmatch(r"[A-Za-z0-9_]+", username):
+        raise ValueError(
+            "Username can only contain letters, numbers, and underscores."
+        )
+
+def validate_name(name, field):
+    if not isinstance(name, str):
+        raise ValueError(f"{field} must be a string.")
+
+    if not re.fullmatch(
+        r"[a-zA-ZÀ-ÖØ-öø-ÿŒœŠšŽžŸ'-]{1,100}", name
+    ):
+        raise ValueError(f"Invalid {field}.")

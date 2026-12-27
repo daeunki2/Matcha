@@ -106,3 +106,6 @@ def create_report(user_id):
     current_user_id = g.current_user["id"]
     interaction_service.report_user(current_user_id, user_id)
     return "", 204
+
+
+# for just looking does not need profile_completed. 
