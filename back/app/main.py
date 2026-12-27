@@ -52,6 +52,15 @@ def handle_http_exception(error):
     response.content_type = "application/json"
     return response
 
+@app.errorhandler(Exception)
+def handle_unexpected_exception(error):
+    if isinstance(error, HTTPException):
+        return handle_http_exception(error)
+
+    app.logger.exception("Unhandled server exception")
+
+    return jsonify({"message": "Internal server error."}), 500
+
 
 @app.before_request
 def validate_origin():

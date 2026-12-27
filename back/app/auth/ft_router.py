@@ -18,7 +18,7 @@ def ft_login():
 def ft_callback():
     try:
         token = ft.authorize_access_token()
-    except OAuthError:
+    except (OAuthError, requests.RequestException, ValueError):
         return redirect(
             os.environ["FRONTEND_URL"].rstrip("/")
             + "/login?error=oauth_failed"

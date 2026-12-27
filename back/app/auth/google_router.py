@@ -4,7 +4,7 @@ from app.auth.google_oauth import google
 from app.auth import service
 from authlib.integrations.base_client.errors import OAuthError
 import os
-
+import requests
 
 google_bp = Blueprint("google_auth", __name__)
 
@@ -19,7 +19,7 @@ def google_login():
 def google_callback():
     try:
         token = google.authorize_access_token()
-    except OAuthError:
+    except (OAuthError, requests.RequestException, ValueError):
         return redirect(
             os.environ["FRONTEND_URL"].rstrip("/")
             + "/login?error=oauth_failed"

@@ -105,7 +105,7 @@ def resend_verification_route():
     except email_service.EmailDeliveryError:
         return jsonify({
             "message": "Unable to process your request. Please try again later."
-        }),500
+        }),503
 
     return jsonify({
         "message": "Request received. Please check your email."
@@ -136,11 +136,12 @@ def login():
             validated_data["password"],
         )
     except service.EmailNotVerifiedError:
+        release_rate_limit("login_username",validated_data["username"],expires_at,)
         return jsonify({"message": "Please verify your email."}), 403
 
     if user is None:
         return jsonify({"message": "Invalid username or password."}), 401
-
+    release_rate_limit( "login_username",validated_data["username"],expires_at,)
     return service.create_login_response(user[0]), 200
 
 
