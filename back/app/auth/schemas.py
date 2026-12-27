@@ -52,11 +52,26 @@ def validate_login(data):
 
 
 def validate_password(password):
+    if not isinstance(password, str):
+        raise ValueError("Password must be a string.")
+
     if len(password) < 8:
-        raise ValueError("Password must be at least 8 characters")
+        raise ValueError("Password must be at least 8 characters.")
+
+    if not re.search(r"[A-Z]", password):
+        raise ValueError("Password must contain an uppercase letter.")
+
+    if not re.search(r"[a-z]", password):
+        raise ValueError("Password must contain a lowercase letter.")
+
+    if not re.search(r"[0-9]", password):
+        raise ValueError("Password must contain a number.")
+
+    if not re.search(r'[!@#$%^&*(),.?":{}|<>]', password):
+        raise ValueError("Password must contain a special character.")
 
     if not is_password_acceptable(password):
-        raise ValueError("Password is too weak")
+        raise ValueError("Password is too weak.")
     
 def validate_email_format(email):
     """Validate basic email address format."""
@@ -91,14 +106,12 @@ def validate_password_reset(data):
         "password": password,
     }
     
-def validate_username(username, min_length=1):
+def validate_username(username):
     if not isinstance(username, str):
         raise ValueError("Username must be a string.")
 
-    if not min_length <= len(username) <= 50:
-        raise ValueError(
-            f"Username must be between {min_length} and 50 characters."
-        )
+    if not 1 <= len(username) <= 50:
+        raise ValueError("Username must be between 1 and 50 characters.")
 
     if not re.fullmatch(r"[A-Za-z0-9_]+", username):
         raise ValueError(

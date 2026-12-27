@@ -280,8 +280,10 @@ def reset_password():
             "INVALID_RESET_TOKEN": "Invalid password reset token.",
             "PASSWORD_REQUIRED": "Please enter a password.",
             "PASSWORD_INVALID": (
-                "Password must be at least 8 characters "
-                "and must not be common or easily guessed."
+                "Password must be at least 8 characters and contain "
+                "an uppercase letter, a lowercase letter, a number, "
+                "and a special character. "
+                "It must not be common or easily guessed."
             ),
         }
 

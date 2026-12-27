@@ -1,5 +1,3 @@
-
-import re
 import psycopg
 from flask import Blueprint, request
 from app.auth import service, schemas
@@ -22,7 +20,7 @@ def complete_oauth():
     username = data.get("username")
 
     try:
-        schemas.validate_username(username, min_length=3)
+        schemas.validate_username(username)
     except ValueError as error:
         return {"message": str(error)}, 400
 

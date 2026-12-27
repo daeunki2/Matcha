@@ -4,7 +4,6 @@ from app.auth import email_service
 from app.users import service as users_service
 from app.users import schemas as users_schemas
 from app.auth.decorators import require_auth, require_profile_completed
-import re
 from app.auth import schemas
 from psycopg.errors import UniqueViolation
 
