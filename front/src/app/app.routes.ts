@@ -1,6 +1,5 @@
 import { Routes } from "@angular/router";
 import { authGuard } from "./services/auth/auth.guard";
-import { profileCompletionGuard } from "./services/auth/profile-completion.guard";
 
 const blankPage = () =>
   import("./features/shared/blank-page/blank-page").then((m) => m.BlankPage);
@@ -49,7 +48,6 @@ export const routes: Routes = [
   {
     path: "",
     canActivate: [authGuard],
-    canActivateChild: [profileCompletionGuard],
     loadComponent: () =>
       import("./features/shared/main-layout/main-layout").then((m) => m.MainLayout),
     children: [

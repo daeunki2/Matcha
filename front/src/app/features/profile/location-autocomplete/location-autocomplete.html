@@ -1,0 +1,77 @@
+<section class="location-picker" aria-label="Location">
+  <div class="location-heading">
+    <label class="profile-field" for="location-search">Location</label>
+    <span class="location-note">Approximate only</span>
+  </div>
+
+  <p class="location-guidance">
+    Your approximate city or neighborhood helps recommend nearby profiles. Exact GPS coordinates and residential addresses are never shared.
+  </p>
+
+  <div class="location-search-anchor" cdkOverlayOrigin #locationOrigin="cdkOverlayOrigin">
+    <input
+      id="location-search"
+      class="profile-input"
+      type="text"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-controls="location-options"
+      [attr.aria-expanded]="isOpen()"
+      (focus)="isFocused.set(true)"
+      (blur)="closeSuggestions()"
+      (input)="onQueryInput($event)"
+      (keydown)="onKeydown($event)"
+      autocomplete="off"
+      maxlength="100"
+      placeholder="Search for a city or neighborhood"
+    />
+  </div>
+
+  <ng-template
+    cdkConnectedOverlay
+    [cdkConnectedOverlayOrigin]="locationOrigin"
+    [cdkConnectedOverlayOpen]="isOpen()"
+    [cdkConnectedOverlayPositions]="overlayPositions"
+    [cdkConnectedOverlayWidth]="locationOrigin.elementRef.nativeElement.getBoundingClientRect().width"
+    (overlayOutsideClick)="closeSuggestions()"
+  >
+    <div
+      class="location-options"
+      id="location-options"
+      role="listbox"
+      aria-label="Matching locations"
+    >
+      @for (location of suggestions(); track location.label) {
+        <button
+          class="location-option"
+          type="button"
+          role="option"
+          aria-selected="false"
+          (mousedown)="$event.preventDefault()"
+          (click)="selectLocation(location)"
+        >
+          {{ location.label }}
+        </button>
+      }
+    </div>
+  </ng-template>
+
+  @if (queryLength() > 0 && queryLength() < 2) {
+    <p class="location-status">Enter at least 2 characters to search.</p>
+  } @else if (queryLength() >= 2 && (resourceStatus() === 'loading' || resourceStatus() === 'reloading')) {
+    <p class="location-status">Searching locations…</p>
+  } @else if (queryLength() >= 2 && resourceStatus() === 'error') {
+    <p class="location-status error" role="alert">Locations could not be loaded. Please try again.</p>
+  } @else if (queryLength() >= 2 && resourceStatus() === 'resolved' && suggestions().length === 0) {
+    <p class="location-status">No matching locations found.</p>
+  }
+
+  <div class="selected-location" aria-live="polite">
+    @if (selectedLocation(); as location) {
+      <span>Current location</span>
+      <strong>{{ location.label }}</strong>
+    } @else {
+      <span>No location selected</span>
+    }
+  </div>
+</section>

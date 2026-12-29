@@ -50,7 +50,7 @@ export class OAuthCallback {
     this.isSubmitting.set(true);
     this.errorMessage.set('');
     this.authService.completeOAuth(this.form.username().value()).subscribe({
-      next: () => this.router.navigateByUrl('/dashboard'),
+      next: () => this.router.navigateByUrl('/my_profile'),
       error: (error: unknown) => {
         this.isSubmitting.set(false);
         if (error instanceof HttpErrorResponse && error.status === 409) {
