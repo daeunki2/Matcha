@@ -60,7 +60,12 @@ export class Login {
     this.isSubmitting.set(true);
 
     this.authService.login(username!, password!).subscribe({
-      next: () => this.router.navigateByUrl('/dashboard'),
+      next: () => {
+        const destination = this.route.snapshot.queryParamMap.get('profileSetup') === 'true'
+          ? '/my_profile'
+          : '/dashboard';
+        this.router.navigateByUrl(destination);
+      },
       error: (error: unknown) => {
         this.isSubmitting.set(false);
         if (error instanceof HttpErrorResponse && error.status === 401) {

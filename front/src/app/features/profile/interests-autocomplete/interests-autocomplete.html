@@ -1,0 +1,78 @@
+<section class="interests-picker" aria-label="Interests">
+  <div class="interests-heading">
+    <label class="profile-field" for="interest-search">Interests</label>
+    <span class="selected-count">{{ selectedInterests().length }} selected</span>
+  </div>
+
+  <div class="interest-search-anchor" cdkOverlayOrigin #interestOrigin="cdkOverlayOrigin">
+    <input
+      id="interest-search"
+      class="profile-input"
+      type="text"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-controls="interest-options"
+      [attr.aria-expanded]="isOpen()"
+      [value]="query()"
+      (focus)="isFocused.set(true)"
+      (blur)="closeSuggestions()"
+      (input)="onQueryInput($event)"
+      (keydown)="onKeydown($event)"
+      autocomplete="off"
+      placeholder="Search interests"
+    />
+  </div>
+
+  <ng-template
+    cdkConnectedOverlay
+    [cdkConnectedOverlayOrigin]="interestOrigin"
+    [cdkConnectedOverlayOpen]="isOpen()"
+    [cdkConnectedOverlayPositions]="overlayPositions"
+    [cdkConnectedOverlayWidth]="interestOrigin.elementRef.nativeElement.getBoundingClientRect().width"
+    (overlayOutsideClick)="closeSuggestions()"
+  >
+    <div
+      class="interest-options"
+      id="interest-options"
+      role="listbox"
+      aria-label="Matching interests"
+      aria-multiselectable="true"
+    >
+      @for (interest of suggestions(); track interest.id) {
+        <button
+          class="interest-option"
+          type="button"
+          role="option"
+          aria-selected="false"
+          (mousedown)="$event.preventDefault()"
+          (click)="addInterest(interest)"
+        >
+          #{{ interest.name }}
+        </button>
+      }
+    </div>
+  </ng-template>
+
+  @if (interestsResourceStatus() === 'loading') {
+    <p class="interest-status">Loading interests…</p>
+  } @else if (interestsResourceStatus() === 'error') {
+    <p class="interest-status error" role="alert">Interests could not be loaded. Please try again later.</p>
+  } @else {
+    <p class="interest-status">Find your favorites from the predefined interests.</p>
+  }
+
+  <div class="selected-interests" aria-label="Selected interests">
+    @for (interest of selectedInterests(); track interest.id) {
+      <span class="interest-tag">
+        <span>#{{ interest.name }}</span>
+        <button
+          type="button"
+          [attr.aria-label]="'Remove ' + interest.name"
+          (click)="removeInterest(interest.id)"
+        >
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </span>
+    }
+  </div>
+</section>
