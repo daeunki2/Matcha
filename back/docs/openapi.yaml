@@ -7,7 +7,7 @@ info:
     duplicate keys after normalization are rejected. Authentication uses browser-managed cookies.
     POST, PUT, PATCH and DELETE require an allowed Origin, checked before authentication.
     HTTP exceptions return JSON with a message while preserving status and headers; debug-mode server failures may differ.
-    Fame rating is deferred to M3 (recommendations and search).
+    Fame rating is calculated as the number of stored distinct visitors plus five times the number of received likes.
     Operations marked Not implemented / Draft describe planned APIs and are not available routes.
 servers:
 - url: /
@@ -25,7 +25,7 @@ tags:
 - name: M2-D · User interactions
   description: Latest profile visits, outgoing and received likes, and mutual-like status. Lists use limit (1–100, default 20) and offset (0–2147483647, default 0).
 - name: M2-E · Blocking and reports
-  description: Blocking, unblocking, blocked-user lists and fake-account reports. Fame rating is deferred to M3.
+  description: Blocking, unblocking, blocked-user lists and fake-account reports. Blocking and reporting do not directly change fame rating.
 paths:
   /health:
     get:

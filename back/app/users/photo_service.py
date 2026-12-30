@@ -3,6 +3,8 @@ import logging
 from app.db.session import get_connection
 from app.users import photo_storage
 from werkzeug.exceptions import Conflict
+from app.users import service as users_service
+from app.users import interaction_service
 
 MAX_PHOTOS = 5
 MAX_PHOTO_ID = 9223372036854775807
@@ -191,20 +193,59 @@ def delete_user_photo(user_id, photo_id):
 
 def get_photo_path(user_id, photo_id):
     """Return the path of a photo accessible to the user."""
+
     if not 1 <= photo_id <= MAX_PHOTO_ID:
         raise ValueError("Invalid photo ID.")
 
     with get_connection() as conn:
         row = conn.execute(
             """
-            SELECT storage_key
-            FROM user_photos
-            WHERE id = %s AND user_id = %s
+            SELECT p.storage_key, p.user_id, u.is_verified
+            FROM user_photos AS p
+            JOIN users AS u ON u.id = p.user_id
+            WHERE p.id = %s
             """,
-            (photo_id, user_id)
+            (photo_id,)
         ).fetchone()
 
-    if row is None:
-        return None
+        if row is None:
+            return None
 
-    return photo_storage.get_photo_path(row[0])
+        storage_key, owner_id, is_verified = row
+
+        if owner_id != user_id:
+            if not is_verified:
+                return None
+
+            if interaction_service.is_blocked_between(
+                conn, user_id, owner_id
+            ):
+                return None
+
+            if not users_service.is_profile_completed(owner_id):
+                return None
+
+    return photo_storage.get_photo_path(storage_key)
+
+def get_user_photos(user_id):
+    """Return all photos owned by the user."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, is_primary, created_at
+            FROM user_photos
+            WHERE user_id = %s
+            ORDER BY is_primary DESC, created_at ASC, id ASC
+            """,
+            (user_id,)
+        ).fetchall()
+
+    return [
+        {
+            "id": row[0],
+            "is_primary": row[1],
+            "created_at": row[2].isoformat(),
+            "url": f"/api/photos/{row[0]}"
+        }
+        for row in rows
+    ]

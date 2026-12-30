@@ -172,7 +172,6 @@ def verify_email_change():
 
 @users_bp.route("/users/<int:user_id>/profile", methods=["GET"])
 @require_auth
-@require_profile_completed
 def get_public_profile(user_id):
     """Return another user's public profile."""
     viewer_id = g.current_user["id"]

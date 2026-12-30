@@ -1,6 +1,5 @@
 from app.db.session import get_connection
 
-
 def get_interests(q, limit, offset):
     escaped_q = (
         q.replace("\\", "\\\\")
@@ -94,3 +93,24 @@ def replace_user_interests(user_id, interest_ids):
         {"id": row[0], "name": row[1]}
         for row in rows
     ]
+    
+def get_user_interests(user_id):
+    """Return interests selected by the user."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT i.id, i.name
+            FROM user_interests AS ui
+            JOIN interests AS i
+                ON ui.interest_id = i.id
+            WHERE ui.user_id = %s
+            ORDER BY i.name ASC, i.id ASC
+            """,
+            (user_id,)
+        ).fetchall()
+
+    return [
+        {"id": row[0], "name": row[1]}
+        for row in rows
+    ]
+    

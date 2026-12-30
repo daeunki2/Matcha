@@ -2,37 +2,22 @@ from app.db.session import get_connection
 from datetime import datetime, timedelta, timezone
 from app.auth import tokens, email_service
 from app.auth import service as auth_service
-from app.users import interaction_service
+from app.users import interaction_service, interest_service, photo_service
+from app.users.profile_policy import PROFILE_COMPLETED_CONDITIONS
+from app.users import fame_service
+
 
 def is_profile_completed(user_id: int) -> bool:
     """Check whether all required profile fields are completed."""
     with get_connection() as conn:
         result = conn.execute(
-            """
+            f"""
             SELECT EXISTS (
                 SELECT 1
                 FROM users AS u
                 JOIN user_profiles AS p ON u.id = p.user_id
                 WHERE u.id = %s
-                  AND NULLIF(TRIM(u.first_name), '') IS NOT NULL
-                  AND NULLIF(TRIM(u.last_name), '') IS NOT NULL
-                  AND p.gender IS NOT NULL
-                  AND p.sexual_preference IS NOT NULL
-                  AND NULLIF(TRIM(p.bio), '') IS NOT NULL
-                  AND p.birth_date IS NOT NULL
-                  AND p.latitude BETWEEN -90 AND 90
-                  AND p.longitude BETWEEN -180 AND 180
-                    AND (
-                        SELECT COUNT(*)
-                        FROM user_interests
-                        WHERE user_id = u.id
-                    ) >= 3
-                  AND EXISTS (
-                      SELECT 1
-                      FROM user_photos
-                      WHERE user_id = u.id
-                        AND is_primary = TRUE
-                  )
+                  AND {PROFILE_COMPLETED_CONDITIONS}
             )
             """,
             (user_id,)
@@ -44,7 +29,7 @@ def get_permissions(profile_completed: bool) -> dict:
     """Return permissions based on profile completion."""
     return {
         "can_edit_profile": True,
-        "can_browse_profiles": profile_completed,
+        "can_browse_profiles": True,
         "can_like": profile_completed,
         "can_chat": profile_completed,
         "can_interact": profile_completed,
@@ -89,7 +74,8 @@ def get_my_profile(user_id):
             "longitude": user_profile[6],
             "label": user_profile[7],
             "source": user_profile[8]
-        } if user_profile[8] is not None else None
+        } if user_profile[8] is not None else None,
+        "interests": interest_service.get_user_interests(user_id),
     }
     
 
@@ -316,6 +302,7 @@ def get_public_profile(viewer_id, target_id):
     """Return the target user's public profile."""
     if not is_profile_completed(target_id):
         return None
+
     with get_connection() as conn:
         profile = conn.execute(
             """
@@ -340,7 +327,16 @@ def get_public_profile(viewer_id, target_id):
         if profile is None:
             return None
 
+        if interaction_service.is_blocked_between(
+            conn, viewer_id, target_id
+        ):
+            return None
+
         interaction_service.record_visit(conn, viewer_id, target_id)
+
+        relationship = interaction_service.get_relationship(
+            conn, viewer_id, target_id
+        )
 
     return {
         "user_id": profile[0],
@@ -351,4 +347,9 @@ def get_public_profile(viewer_id, target_id):
         "sexual_preference": profile[5],
         "bio": profile[6],
         "birth_date": profile[7].isoformat() if profile[7] is not None else None,
+        "photos": photo_service.get_user_photos(target_id),
+        "interests": interest_service.get_user_interests(target_id),
+        "is_liked": relationship["is_liked"],
+        "is_connected": relationship["is_connected"],
+        "fame_rating": fame_service.get_fame_rating(target_id),
     }

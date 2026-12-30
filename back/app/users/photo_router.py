@@ -82,3 +82,12 @@ def get_photo(photo_id):
     response.headers["Cache-Control"] = "private, no-store"
 
     return response
+
+@photos_bp.get("/users/me/photos")
+@require_auth
+def get_my_photos():
+    photos = photo_service.get_user_photos(
+        g.current_user["id"]
+    )
+
+    return jsonify(photos), 200

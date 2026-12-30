@@ -3,15 +3,15 @@ paths:
     get:
       tags:
       - M2-A · Profiles and accounts
-      summary: '[Partially implemented] Get my profile'
+      summary: '[Implemented] Get my profile'
       description: |-
-        Return the current user's basic profile and location, or profile=null when no profile exists. Location is null when unset. Interests, photos and completion details are not included yet.
-      x-implementation-status: partial
+        Return the current user's profile, location and selected interests, or profile=null when no profile exists. Location is null when unset. Interests are ordered by name then ID ascending. Photos are available through GET /api/users/me/photos; completion and permissions through GET /api/auth/me.
+      x-implementation-status: implemented
       security:
       - accessCookie: []
       responses:
         '200':
-          description: Current response containing basic profile fields.
+          description: Current profile including location and selected interests.
           content:
             application/json:
               schema:
@@ -39,7 +39,12 @@ paths:
                         nullable: true
                       location:
                         $ref: '#/components/schemas/OwnLocation'
+                      interests:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Interest'
                     required:
+                    - interests
                     - location
                     - userId
                     - gender
@@ -54,7 +59,7 @@ paths:
                   value:
                     profile: null
                 existing:
-                  summary: Current basic-field response
+                  summary: Existing profile with no selected interests
                   value:
                     profile:
                       userId: 1
@@ -63,6 +68,7 @@ paths:
                       bio: null
                       birthDate: null
                       location: null
+                      interests: []
         '401':
           description: A valid access cookie and database session are required.
           content:
@@ -98,6 +104,7 @@ paths:
                   bio: Hello!
                   birthDate: null
                   location: null
+                  interests: []
         '400':
           description: Invalid JSON, empty object, unknown fields, invalid field values, age below 18, or duplicate keys after JSON normalization.
           content:
@@ -181,18 +188,19 @@ paths:
     get:
       tags:
       - M2-A · Profiles and accounts
-      summary: '[Partially implemented] Get a user''s public profile'
-      description: Return basic public profile fields including birthDate. Caller and target must have completed profiles;
-        target email must also be verified. Incomplete caller returns 403; missing, unverified or incomplete target
-        returns 404. A block in either direction returns 403 during visit recording. Self-viewing is allowed without
-        a visit. Every successful non-self GET inserts or updates latest visitedAt, including retries and prefetches.
-        Photos, interests and relationship details are not included. Fame is deferred to M3; presence is future work.
-      x-implementation-status: partial
+      summary: '[Implemented] Get a user''s public profile'
+      description: Return public profile fields, photos, interests, isLiked, isConnected and fameRating. Requires
+        authentication but not caller profile completion. The target must have a completed profile and verified email.
+        Missing, unverified, incomplete or blocked targets return 404. Self-viewing is allowed without a visit, but
+        target eligibility still applies. Every successful non-self GET inserts or updates latest visitedAt, including
+        retries and prefetches. Repeated visits by the same caller do not increase the distinct visitor count.
+        Photos are ordered primary first, then creation time and ID ascending; interests by name and ID ascending.
+      x-implementation-status: implemented
       security:
       - accessCookie: []
       responses:
         '200':
-          description: Current basic public profile response.
+          description: Public profile with photos, interests, relationship flags and calculated fame rating.
           content:
             application/json:
               schema:
@@ -212,6 +220,21 @@ paths:
                   sexualPreference: bisexual
                   bio: Hello!
                   birthDate: '1995-06-15'
+                  photos:
+                  - id: 42
+                    url: /api/photos/42
+                    isPrimary: true
+                    createdAt: '2026-12-17T12:00:00+00:00'
+                  interests:
+                  - id: 1
+                    name: hiking
+                  - id: 2
+                    name: books
+                  - id: 3
+                    name: coffee
+                  isLiked: false
+                  isConnected: false
+                  fameRating: 1
         '401':
           description: A valid access cookie and database session are required.
           content:
@@ -223,7 +246,7 @@ paths:
         '500':
           description: Unhandled database or server error. A JSON error body is not guaranteed.
         '404':
-          description: Missing user/profile, incomplete target profile or unverified target email.
+          description: Missing user/profile, incomplete target profile, unverified target email or a block in either direction.
           content:
             application/json:
               schema:
@@ -231,15 +254,12 @@ paths:
               example:
                 message: Profile not found.
         '403':
-          description: Caller profile is incomplete or a block exists in either direction.
+          description: A block appeared between the initial access check and the repeated check during visit recording.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Message'
               examples:
-                profile:
-                  value:
-                    message: Profile completion required.
                 blocked:
                   value:
                     message: You cannot interact with this user.
@@ -732,6 +752,33 @@ paths:
         '500':
           description: Unhandled database or server error. A JSON error body is not guaranteed.
   /api/users/me/photos:
+    get:
+      tags:
+      - M2-B · Interests and photos
+      summary: '[Implemented] List my photos'
+      description: Return all photos owned by the authenticated user as an array, ordered primary first, then creation
+        time and ID ascending. Returns an empty array when no photos exist. No pagination or profile completion required.
+      x-implementation-status: implemented
+      security:
+      - accessCookie: []
+      responses:
+        '200':
+          description: Photo metadata and authenticated image URLs.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Photo'
+              example:
+              - id: 42
+                url: /api/photos/42
+                isPrimary: true
+                createdAt: '2026-12-17T12:00:00+00:00'
+        '401':
+          $ref: '#/components/responses/PhotoAuthenticationRequired'
+        '500':
+          $ref: '#/components/responses/PhotoServerError'
     post:
       tags:
       - M2-B · Interests and photos
@@ -911,9 +958,9 @@ paths:
     get:
       tags:
       - M2-B · Interests and photos
-      summary: '[Implemented] Retrieve my photo image'
+      summary: '[Implemented] Retrieve an accessible photo image'
       description: |-
-        Return an owned photo as JPEG with Cache-Control: private, no-store. Supports conditional and byte-range requests. Other users' photos are not accessible yet. Requires authentication.
+        Return a photo as JPEG with Cache-Control: private, no-store. Supports conditional and byte-range requests. Requires authentication. Own photos are accessible without profile completion. Another user's photos require that owner's verified email and completed profile, and no block in either direction; otherwise return 404. Caller profile completion is not required.
       x-implementation-status: implemented
       security:
       - accessCookie: []
@@ -1256,10 +1303,11 @@ paths:
       tags:
       - M2-D · User interactions
       summary: '[Implemented] List received likes'
-      description: Items contain liker id, username and createdAt. Excludes blocks in either direction. Ordered by
-        createdAt descending, then user ID descending. Uses limit/offset pagination. Response contains only items;
-        no total, hasMore or pagination metadata. Empty pages return items=[]. Requires authentication and a completed
-        caller profile.
+      description: Items contain liker identity, primaryPhotoUrl, createdAt, isLiked, isConnected and fameRating.
+        Only verified likers with completed profiles are included; excludes blocks in either direction. Ordered by
+        createdAt descending, then user ID descending. Returns items and pagination with limit, offset, total and hasMore.
+        Total counts eligible rows before pagination. Empty pages return items=[]. Since each item already likes the caller,
+        isConnected equals isLiked. Requires authentication and a completed caller profile.
       x-implementation-status: implemented
       security:
       - accessCookie: []
@@ -1290,6 +1338,17 @@ paths:
                 - id: 2
                   username: alex
                   createdAt: '2026-12-17T12:00:00+00:00'
+                  firstName: Alex
+                  lastName: Martin
+                  primaryPhotoUrl: /api/photos/42
+                  isLiked: false
+                  isConnected: false
+                  fameRating: 6
+                pagination:
+                  limit: 20
+                  offset: 0
+                  total: 1
+                  hasMore: false
         '400':
           description: Invalid pagination input.
           content:
@@ -1331,11 +1390,12 @@ paths:
       tags:
       - M2-D · User interactions
       summary: '[Implemented] List profile visitors'
-      description: Items contain visitor id, username and latest visitedAt. Excludes blocks in either direction. Ordered
-        by visitedAt descending, then user ID descending. Successful non-self public profile GETs insert or refresh
-        one record per visitor/target pair, including retries and prefetches. Self-views are not recorded. Uses limit/offset
-        pagination. Response contains only items; no total, hasMore or pagination metadata. Empty pages return items=[].
-        Requires authentication and a completed caller profile.
+      description: Items contain visitor identity, primaryPhotoUrl, latest visitedAt, isLiked, isConnected and fameRating.
+        Only verified visitors with completed profiles are included; excludes blocks in either direction. Ordered by
+        visitedAt descending, then user ID descending. Non-self public profile GETs insert or refresh one record per
+        visitor/target pair, including retries and prefetches. Self-views are not recorded. Visits by incomplete users
+        can be recorded but are excluded from this list. Returns items and pagination with limit, offset, total and hasMore.
+        Total counts eligible rows before pagination. Empty pages return items=[]. Requires authentication and a completed caller profile.
       x-implementation-status: implemented
       security:
       - accessCookie: []
@@ -1366,6 +1426,17 @@ paths:
                 - id: 2
                   username: alex
                   visitedAt: '2026-12-17T12:00:00+00:00'
+                  firstName: Alex
+                  lastName: Martin
+                  primaryPhotoUrl: /api/photos/42
+                  isLiked: true
+                  isConnected: false
+                  fameRating: 6
+                pagination:
+                  limit: 20
+                  offset: 0
+                  total: 1
+                  hasMore: false
         '400':
           description: Invalid pagination input.
           content:
@@ -1409,8 +1480,8 @@ paths:
       summary: '[Implemented] Block a user'
       description: Insert the outgoing block without deleting likes or visits. Repeated blocks return 204. Both users
         must exist; target verification and completion are not required. Current enforcement prevents likes and non-self
-        public profile access and filters received likes and visitors in either direction. Other users' photos are
-        already inaccessible under the current owner-only photo policy. Chat, discovery and notification enforcement
+        public profile and photo access and filters received likes and visitors in either direction. Blocking does not
+        remove stored likes or visits, so it does not change fame rating. Chat, discovery and notification enforcement
         are future work. No request body is required. An allowed Origin is checked before authentication. Requires
         authentication and a completed caller profile.
       x-implementation-status: implemented
@@ -1548,7 +1619,7 @@ paths:
       summary: '[Implemented] Report a fake account'
       description: Store the reporter ID, target ID and creation time. New and duplicate reports both return 204.
         Self-reports return 400. The target must exist; target verification, completion and blocking are not checked.
-        Reporting does not automatically block or change fame. Fame rating is deferred to M3. No request body is required.
+        Reporting does not automatically block or change fame. No request body is required.
         An allowed Origin is checked before authentication. Requires authentication and a completed caller profile.
       x-implementation-status: implemented
       security:
@@ -1616,8 +1687,8 @@ paths:
       - M2-E · Blocking and reports
       summary: '[Implemented] List my blocks'
       description: Items contain blocked user id, username and createdAt. Ordered by createdAt descending, then user
-        ID descending. Lists only the caller's outgoing blocks. Uses limit/offset pagination. Response contains only
-        items; no total, hasMore or pagination metadata. Empty pages return items=[]. Requires authentication and
+        ID descending. Lists only the caller's outgoing blocks, regardless of target verification or profile completion.
+        Returns items and pagination with limit, offset, total and hasMore. Empty pages return items=[]. Requires authentication and
         a completed caller profile.
       x-implementation-status: implemented
       security:
@@ -1649,6 +1720,11 @@ paths:
                 - id: 2
                   username: alex
                   createdAt: '2026-12-17T12:00:00+00:00'
+                pagination:
+                  limit: 20
+                  offset: 0
+                  total: 1
+                  hasMore: false
         '400':
           description: Invalid pagination input.
           content:
@@ -1691,7 +1767,7 @@ components:
       name: id
       in: path
       required: true
-      description: Positive ID of a photo owned by the authenticated user. Values that fail Flask's integer route matching, such as negative values, return a routing 404.
+      description: Positive photo ID. Updates and deletion require ownership; image retrieval also allows eligible unblocked owners' photos. Values that fail Flask's integer route matching, such as negative values, return a routing 404.
       schema:
         type: integer
         format: int64
@@ -1723,7 +1799,7 @@ components:
           example:
             message: Forbidden origin.
     PhotoNotFound:
-      description: No matching photo owned by the current user, or the image file is missing when retrieved. Flask routing errors return a JSON message.
+      description: Photo missing or inaccessible, or the image file is missing when retrieved. Updates and deletion require ownership. Image retrieval denies unverified or incomplete owners and blocks in either direction, except for own photos. Flask routing errors return a JSON message.
       content:
         application/json:
           schema:
@@ -1733,22 +1809,31 @@ components:
     PhotoServerError:
       description: Unhandled database, storage or server error. A JSON error body is not guaranteed.
   schemas:
-    ProposedPagination:
+    InteractionPagination:
       type: object
       required: [limit, offset, total, hasMore]
       properties:
         limit:
           type: integer
           minimum: 1
-          maximum: 50
+          maximum: 100
         offset:
           type: integer
           minimum: 0
+          maximum: 2147483647
         total:
           type: integer
           minimum: 0
         hasMore:
           type: boolean
+          description: True when offset plus the returned item count is less than total.
+    FameRating:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Calculated at read time as the count of stored distinct visitors plus five times the count of
+        received likes. Repeat visits update a timestamp without increasing the count. Blocks, verification and profile
+        completion do not filter these counts. Reports do not affect the score; removing a like reduces it by five.
     GpsLocationRequest:
       type: object
       required: [source, consent, latitude, longitude]
@@ -1883,7 +1968,13 @@ components:
           nullable: true
         location:
           $ref: '#/components/schemas/OwnLocation'
+        interests:
+          type: array
+          description: Selected interests ordered by name then ID ascending; empty when none are selected.
+          items:
+            $ref: '#/components/schemas/Interest'
       required:
+      - interests
       - location
       - userId
       - gender
@@ -1999,8 +2090,9 @@ components:
       - connected
       - canLike
       - canChat
-    PublicUserSummary:
+    InteractionUserSummary:
       type: object
+      required: [id, username, firstName, lastName, primaryPhotoUrl, isLiked, isConnected, fameRating]
       properties:
         id:
           type: integer
@@ -2013,32 +2105,19 @@ components:
         lastName:
           type: string
           nullable: true
-        birthDate:
+        primaryPhotoUrl:
           type: string
-          format: date
           nullable: true
-        primaryPhoto:
-          nullable: true
-          type: object
-          properties:
-            id:
-              type: integer
-              format: int64
-            url:
-              type: string
-              description: Proposed URL for frontend display. The URL supplied instead of a storage key and the
-                access policy are undecided.
-            isPrimary:
-              type: boolean
-          required:
-          - id
-          - url
-          - isPrimary
+          example: /api/photos/42
+          description: Authenticated image path for the primary photo, or null if absent.
+        isLiked:
+          type: boolean
+          description: Whether the caller likes this user.
+        isConnected:
+          type: boolean
+          description: Whether both users like each other.
         fameRating:
-          type: number
-          description: Deferred to M3; not returned by current M2 APIs. Formula, range and update timing are undecided.
-        locationLabel:
-          type: string
+          $ref: '#/components/schemas/FameRating'
     AccountPatch:
       type: object
       minProperties: 1
@@ -2079,7 +2158,7 @@ components:
       - lastName
     PublicProfile:
       type: object
-      description: Current public profile fields. Does not include the proposed PublicUserSummary extensions.
+      description: Eligible target's public profile, photo metadata, selected interests, relationship flags and fame rating.
       required:
       - userId
       - username
@@ -2089,6 +2168,11 @@ components:
       - sexualPreference
       - bio
       - birthDate
+      - photos
+      - interests
+      - isLiked
+      - isConnected
+      - fameRating
       properties:
         userId:
           type: integer
@@ -2116,6 +2200,24 @@ components:
           nullable: true
           example: '1995-06-15'
           description: Birth date in YYYY-MM-DD format; null when unset.
+        photos:
+          type: array
+          description: Ordered primary first, then creation time and ID ascending.
+          items:
+            $ref: '#/components/schemas/Photo'
+        interests:
+          type: array
+          description: Ordered by name then ID ascending.
+          items:
+            $ref: '#/components/schemas/Interest'
+        isLiked:
+          type: boolean
+          description: Whether the caller likes the target.
+        isConnected:
+          type: boolean
+          description: Whether both users like each other.
+        fameRating:
+          $ref: '#/components/schemas/FameRating'
     InterestList:
       type: object
       required:
@@ -2153,51 +2255,48 @@ components:
       type: object
       required:
       - items
+      - pagination
       properties:
+        pagination:
+          $ref: '#/components/schemas/InteractionPagination'
         items:
           type: array
           items:
-            type: object
-            required:
-            - id
-            - username
-            - createdAt
-            properties:
-              id:
-                type: integer
-                format: int64
-              username:
-                type: string
-              createdAt:
-                type: string
-                format: date-time
+            allOf:
+            - $ref: '#/components/schemas/InteractionUserSummary'
+            - type: object
+              required: [createdAt]
+              properties:
+                createdAt:
+                  type: string
+                  format: date-time
     VisitorList:
       type: object
       required:
       - items
+      - pagination
       properties:
+        pagination:
+          $ref: '#/components/schemas/InteractionPagination'
         items:
           type: array
           items:
-            type: object
-            required:
-            - id
-            - username
-            - visitedAt
-            properties:
-              id:
-                type: integer
-                format: int64
-              username:
-                type: string
-              visitedAt:
-                type: string
-                format: date-time
+            allOf:
+            - $ref: '#/components/schemas/InteractionUserSummary'
+            - type: object
+              required: [visitedAt]
+              properties:
+                visitedAt:
+                  type: string
+                  format: date-time
     BlockedUserList:
       type: object
       required:
       - items
+      - pagination
       properties:
+        pagination:
+          $ref: '#/components/schemas/InteractionPagination'
         items:
           type: array
           items:
