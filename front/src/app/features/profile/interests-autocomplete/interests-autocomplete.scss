@@ -1,0 +1,123 @@
+:host {
+  display: block;
+}
+
+.interests-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.interests-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.profile-field {
+  margin: 0;
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-title-small);
+  font-weight: 700;
+}
+
+.selected-count,
+.interest-status {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.interest-search-anchor {
+  width: 100%;
+}
+
+.profile-input {
+  width: 100%;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.4rem;
+  padding: 0.65rem 0.75rem;
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+}
+
+.profile-input:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}
+
+.interest-options {
+  display: flex;
+  max-height: 16rem;
+  flex-direction: column;
+  overflow-y: auto;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.5rem;
+  padding: 0.25rem;
+  background: var(--mat-sys-surface);
+  box-shadow: var(--mat-sys-level2);
+}
+
+.interest-option {
+  border: 0;
+  border-radius: 0.25rem;
+  padding: 0.65rem 0.75rem;
+  background: transparent;
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+  text-align: left;
+  cursor: pointer;
+}
+
+.interest-option:hover,
+.interest-option:focus-visible {
+  outline: none;
+  background: var(--mat-sys-surface-container-high);
+}
+
+.interest-status.error {
+  color: var(--mat-sys-error);
+}
+
+.selected-interests {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.4rem;
+  padding: 0.75rem;
+  background: var(--mat-sys-surface-container-low);
+}
+
+.interest-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.35rem 0.6rem;
+  background: var(--mat-sys-on-surface);
+  color: var(--mat-sys-surface);
+  font: var(--mat-sys-label-medium);
+}
+
+.interest-tag button {
+  display: inline-grid;
+  width: 1.1rem;
+  height: 1.1rem;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.interest-tag button:hover,
+.interest-tag button:focus-visible {
+  outline: 1px solid currentColor;
+}

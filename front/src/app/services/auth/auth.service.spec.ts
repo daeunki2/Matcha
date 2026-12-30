@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
+import { ProfileService } from '../profile/profile.service';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
@@ -16,16 +18,17 @@ describe('AuthService', () => {
     });
 
     service = TestBed.inject(AuthService);
+    TestBed.inject(ProfileService);
     httpTestingController = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => httpTestingController.verify());
 
-  it('logs in with a username and loads the current user', () => {
-    let loadedUsername: string | undefined;
+  it('logs in with a username and loads the current user', async () => {
+    let loginCompleted = false;
 
-    service.login('matcha-user', 'Password123!').subscribe(user => {
-      loadedUsername = user.username;
+    service.login('matcha-user', 'Password123!').subscribe(() => {
+      loginCompleted = true;
     });
 
     const loginRequest = httpTestingController.expectOne('/api/auth/login');
@@ -37,20 +40,44 @@ describe('AuthService', () => {
     expect(loginRequest.request.withCredentials).toBe(true);
     loginRequest.flush({ message: 'Login successful.' });
 
+    TestBed.tick();
     const currentUserRequest = httpTestingController.expectOne('/api/auth/me');
     currentUserRequest.flush({
       id: 1,
       username: 'matcha-user',
       email: 'user@example.com',
-      first_name: 'Matcha',
-      last_name: 'User',
-      is_verified: true,
-      profile_completed: false,
+      firstName: 'Matcha',
+      lastName: 'User',
+      isVerified: true,
+      profileCompleted: false,
     });
 
-    expect(loadedUsername).toBe('matcha-user');
-    expect(service.user()?.profile_completed).toBe(false);
+    await Promise.resolve();
+    TestBed.tick();
+    const profileRequest = httpTestingController.expectOne('/api/users/me/profile');
+    profileRequest.flush({
+      profile: {
+        userId: 1,
+        gender: null,
+        sexualPreference: null,
+        bio: null,
+      },
+    });
+    TestBed.tick();
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(loginCompleted).toBe(true);
+    expect(service.user()?.firstName).toBe('Matcha');
+    expect(service.user()?.lastName).toBe('User');
+    expect(service.user()?.isVerified).toBe(true);
+    expect(service.user()?.profileCompleted).toBe(false);
     expect(service.isAuthenticated()).toBe(true);
+    expect(TestBed.inject(ProfileService).profile()).toEqual({
+      userId: 1,
+      gender: null,
+      sexualPreference: null,
+      bio: null,
+    });
   });
 
   it('sends the backend reset-password field name', () => {
@@ -63,32 +90,5 @@ describe('AuthService', () => {
       password: 'NewPassword123!',
     });
     request.flush({ message: 'Password reset successfully.' });
-  });
-
-  it('completes OAuth signup with a username and loads the current user', () => {
-    let loadedUsername: string | undefined;
-
-    service.completeOAuth('google_user').subscribe(user => {
-      loadedUsername = user.username;
-    });
-
-    const completeRequest = httpTestingController.expectOne('/api/auth/oauth/complete');
-    expect(completeRequest.request.method).toBe('POST');
-    expect(completeRequest.request.body).toEqual({ username: 'google_user' });
-    expect(completeRequest.request.withCredentials).toBe(true);
-    completeRequest.flush({ message: 'Login successful.' }, { status: 201, statusText: 'Created' });
-
-    httpTestingController.expectOne('/api/auth/me').flush({
-      id: 2,
-      username: 'google_user',
-      email: 'google@example.com',
-      first_name: null,
-      last_name: null,
-      is_verified: true,
-      profile_completed: false,
-    });
-
-    expect(loadedUsername).toBe('google_user');
-    expect(service.isAuthenticated()).toBe(true);
   });
 });

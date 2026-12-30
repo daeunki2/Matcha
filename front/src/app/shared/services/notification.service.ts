@@ -4,6 +4,7 @@ export interface AppNotification {
   id: number;
   kind: 'success' | 'error' | 'info' | 'warning';
   message: string;
+  dismissCallback: ReturnType<typeof setTimeout> | null;
 }
 
 @Injectable({
@@ -14,30 +15,37 @@ export class NotificationService {
   private readonly _notifications = signal<AppNotification[]>([]);
   public readonly notifications = this._notifications.asReadonly();
 
-  public showSuccess(message: string): void {
-    this.add('success', message);
+  public showSuccess(message: string, durationMs = 3000): void {
+    this.add('success', message, durationMs);
   }
 
-  public showError(message: string): void {
-    this.add('error', message);
+  public showError(message: string, durationMs = 3000): void {
+    this.add('error', message, durationMs);
   }
 
-  public showInfo(message: string): void {
-    this.add('info', message);
+  public showInfo(message: string, durationMs = 3000): void {
+    this.add('info', message, durationMs);
   }
 
-  public showWarning(message: string): void {
-    this.add('warning', message);
+  public showWarning(message: string, durationMs = 3000): void {
+    this.add('warning', message, durationMs);
   }
 
   public dismiss(id: number): void {
+    const notification = this.notifications().find((notif) => notif.id === id);
+    const timer = notification?.dismissCallback;
+    if (timer) {
+      clearTimeout(timer);
+    }
+
     this._notifications.update(notifications => notifications.filter(notification => notification.id !== id));
   }
 
-  private add(kind: AppNotification['kind'], message: string): void {
+  private add(kind: AppNotification['kind'], message: string, durationMs: number): void {
+    const id = this.nextId++;
     this._notifications.update(notifications => [
       ...notifications,
-      { id: this.nextId++, kind, message }
+      { id, kind, message, dismissCallback: durationMs > 0 ? setTimeout(() => this.dismiss(id), durationMs) : null }
     ]);
   }
 }

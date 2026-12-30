@@ -1,15 +1,16 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { computed, Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpResponse } from '@angular/common/http';
-import { Observable, finalize, switchMap, tap } from 'rxjs';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { Observable, finalize, tap } from 'rxjs';
 
 export interface AuthUser {
   id: number;
   username: string;
   email: string;
-  first_name: string | null;
-  last_name: string | null;
-  is_verified: boolean;
-  profile_completed: boolean;
+  firstName: string | null;
+  lastName: string | null;
+  isVerified: boolean;
+  profileCompleted: boolean;
 }
 
 @Injectable({
@@ -21,31 +22,42 @@ export class AuthService {
 
   private readonly API_URL = '/api/auth';
 
-  private _user = signal<AuthUser | null>(null);
-  private _isAuthenticated = signal<boolean | null>(null);
+  private readonly userRequestId = signal<number | undefined>(undefined);
+  private readonly userResource = rxResource<AuthUser | null, number | undefined>({
+    params: () => this.userRequestId(),
+    stream: () => this.http.get<AuthUser>(
+        `${this.API_URL}/me`,
+        { withCredentials: true }
+      ),
+    defaultValue: null,
+  });
 
-  public readonly user = this._user.asReadonly();
-  public readonly isAuthenticated = this._isAuthenticated.asReadonly();
+  public readonly user = computed(() =>
+    this.userResource.hasValue() ? this.userResource.value() : null
+  );
+  public readonly isAuthenticated = computed(() => this.user() !== null);
+  public readonly userStatus = this.userResource.status;
+  public readonly userError = this.userResource.error;
 
   public userIsNotAuthenticated() {
-    this._user.set(null);
-    this._isAuthenticated.set(false);
+    this.userRequestId.set(undefined);
+    this.userResource.set(null);
   }
 
-  public login(username: string, password: string): Observable<AuthUser> {
+  public login(username: string, password: string): Observable<void> {
     return this.http.post<void>(
       `${this.API_URL}/login`,
       { username, password },
       { withCredentials: true }
-    ).pipe(switchMap(() => this.loadUser()));
+    ).pipe(tap(() => this.loadUser()));
   }
 
-  public completeOAuth(username: string): Observable<AuthUser> {
+  public completeOAuth(username: string): Observable<void> {
     return this.http.post<void>(
       `${this.API_URL}/oauth/complete`,
       { username },
       { withCredentials: true }
-    ).pipe(switchMap(() => this.loadUser()));
+    );
   }
 
   public signup(firstname: string, lastname: string, username: string, email: string, password: string): Observable<HttpResponse<void>> {
@@ -106,17 +118,11 @@ export class AuthService {
     );
   }
 
-  public loadUser(): Observable<AuthUser> {
-    return this.http.get<AuthUser>(`${this.API_URL}/me`, { withCredentials: true }).pipe(
-      tap(user => {
-        this._user.set(user);
-        this._isAuthenticated.set(true);
-      })
-    );
+  public loadUser(): void {
+    this.userRequestId.update(requestId => (requestId ?? 0) + 1);
   }
 
   private clearSession(): void {
-    this._user.set(null);
-    this._isAuthenticated.set(false);
+    this.userIsNotAuthenticated();
   }
 }

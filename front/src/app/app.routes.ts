@@ -57,14 +57,9 @@ export const routes: Routes = [
           import("./features/dashboard/dashboard").then((m) => m.Dashboard),
       },
       {
-        path: "complete_profile",
-        redirectTo: "my_profile",
-        pathMatch: "full",
-      },
-      {
         path: "my_profile",
         loadComponent: () =>
-          import("./features/profile/complete-profile/complete-profile").then((m) => m.CompleteProfile),
+          import("./features/profile/complete-profile").then((m) => m.CompleteProfile),
       },
       {
         path: "map",

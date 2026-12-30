@@ -1,0 +1,106 @@
+:host {
+  display: block;
+}
+
+.location-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.location-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.profile-field {
+  margin: 0;
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-title-small);
+  font-weight: 700;
+}
+
+.location-note,
+.location-guidance,
+.location-status,
+.selected-location > span {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.location-guidance,
+.location-status {
+  margin: 0;
+}
+
+.location-search-anchor {
+  width: 100%;
+}
+
+.profile-input {
+  width: 100%;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.4rem;
+  padding: 0.65rem 0.75rem;
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+}
+
+.profile-input:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+}
+
+.location-options {
+  display: flex;
+  max-height: 16rem;
+  flex-direction: column;
+  overflow-y: auto;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.5rem;
+  padding: 0.25rem;
+  background: var(--mat-sys-surface);
+  box-shadow: var(--mat-sys-level2);
+}
+
+.location-option {
+  border: 0;
+  border-radius: 0.25rem;
+  padding: 0.65rem 0.75rem;
+  background: transparent;
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+  text-align: left;
+  cursor: pointer;
+}
+
+.location-option:hover,
+.location-option:focus-visible {
+  outline: none;
+  background: var(--mat-sys-surface-container-high);
+}
+
+.location-status.error {
+  color: var(--mat-sys-error);
+}
+
+.selected-location {
+  display: flex;
+  min-height: 2.75rem;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.3rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0.4rem;
+  padding: 0.65rem 0.75rem;
+  background: var(--mat-sys-surface-container-low);
+}
+
+.selected-location strong {
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+}
